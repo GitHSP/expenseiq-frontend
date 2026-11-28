@@ -539,6 +539,8 @@ export const financialPlannerAPI = {
     const res = await authFetch(`${FP_URL}/goals/${id}/`, { method: "DELETE", headers: getHeaders(true) });
     return res.ok ? null : handleResponse(res);
   },
+  // Analytics > Insights: cash flow forecast, interest and fees, subscriptions, trends, habit cost.
+  getInsights: async () => handleResponse(await authFetch(`${FP_URL}/insights/`, { headers: getHeaders(true) })),
   getDebtHistory: async () => {
     const res = await authFetch(`${FP_URL}/debts/history/`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
