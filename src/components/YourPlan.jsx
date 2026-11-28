@@ -202,7 +202,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
               })()}
               <div style={{ marginTop: 12 }}>
                 {withLimits.map(d => (
-                  <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={s.utilization.cards[d.id]} targets={[usageTarget]} fmt={fmt} />
+                  <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={s.utilization.cards[d.id]} targets={usageTarget ? [usageTarget] : []} fmt={fmt} />
                 ))}
               </div>
               {noLimit > 0 && <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 8 }}>Cards without a limit in the Planner aren't included.</div>}
@@ -468,11 +468,19 @@ function UsageRow({ name, percent, hits, targets, fmt, strong }) {
     <div style={{ padding: "10px 0", borderTop: "1px solid var(--subtle2)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: strong ? 700 : 600, color: "var(--text)", marginBottom: 6 }}>
         <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
-        <span style={{ whiteSpace: "nowrap", color: "var(--muted2)", fontWeight: 600, fontSize: 12 }}>{Math.round(percent)}% used</span>
+        <span style={{ whiteSpace: "nowrap", color: "var(--muted2)", fontWeight: 600, fontSize: 12 }}>{Math.round(num(percent))}% used</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${targets.length}, minmax(0, 1fr))`, gap: 6 }}>
         {targets.map(t => {
-          const hit = hits[t];
+          const hit = hits ? hits[t] : null;
+          if (!hit) {                                      // a target just typed: still being worked out
+            return (
+              <div key={t} style={{ background: "var(--subtle)", border: "1px solid var(--subtle2)", borderRadius: 8, padding: "7px 8px", minWidth: 0 }}>
+                <div style={{ fontSize: 11, color: "var(--muted2)", fontWeight: 600 }}>Under {t}%</div>
+                <div style={{ fontSize: 14, color: "var(--muted2)", marginTop: 2 }}>…</div>
+              </div>
+            );
+          }
           const done = hit.months === 0;
           return (
             <div key={t} style={{ background: "var(--subtle)", border: "1px solid var(--subtle2)", borderRadius: 8, padding: "7px 8px", minWidth: 0 }}>

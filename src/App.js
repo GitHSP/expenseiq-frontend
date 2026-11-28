@@ -35,6 +35,7 @@ import Profile           from "./pages/Profile";
 import { exportToCSV } from "./utils/helpers";
 import { applyUserCategories, NAV_ITEMS } from "./constants/categories";
 import AdminUsers from "./pages/AdminUsers";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { categoriesAPI } from "./utils/api";
 
 import FinancialPlanner   from "./pages/FinancialPlanner";
@@ -554,7 +555,7 @@ async function handleLogout() {
         />
 
         <div className="main">
-          {renderPage()}
+          <ErrorBoundary resetKey={view}>{renderPage()}</ErrorBoundary>
         </div>
 
         <BottomNav
