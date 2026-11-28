@@ -41,6 +41,11 @@ const sectionGap = { marginBottom: 12 };
 const tapStyle = { touchAction: "manipulation", WebkitTapHighlightColor: "transparent", cursor: "pointer", fontFamily: "inherit" };
 const EXTRA = "#059669";
 
+// "What do you want to see?" and the parts of the page each choice shows.
+const FOCUSES = { all: "Everything", free: "Debt-free", usage: "Card usage", amount: "Pay down an amount" };
+const FOCUS_PARTS = { free: ["money", "answer", "debts"], usage: ["money"], amount: ["money", "debts"] };
+const addMonthsIso = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
+
 export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1 : null), currency = "CAD" }) {
   const money = v => formatAmount ? formatAmount(num(v)) : `$${num(v).toFixed(2)}`;
   // Whole amounts: these are estimates, and cents would suggest otherwise.
@@ -55,6 +60,11 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const [hourlyText, setHourlyText] = useState("");
   const [chosen, setChosen] = useState(null);       // the scenario shown
   const [debtIds, setDebtIds] = useState(() => load("glacier_plan_debts") || "");   // "" = all
+  // What to show: everything, or just one answer (remembered on this device).
+  const [focus, setFocus] = useState(() => load("glacier_plan_focus") || "all");
+  const [usageTarget, setUsageTarget] = useState(() => parseInt(load("glacier_plan_usage"), 10) || 30);
+  const [payDownCad, setPayDownCad] = useState(() => load("glacier_plan_paydown") || "");
+  const [payDownText, setPayDownText] = useState("");
   // What if: typed in the app's currency; extra hours use the take-home hourly rate.
   const [whatif, setWhatif] = useState({ hours: "", cut: "", lump: "" });
   const [plan, setPlan] = useState(null);
@@ -68,6 +78,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   useEffect(() => {
     setBudgetText(typed(budgetCad));
     setHourlyText(typed(hourlyCad));
+    setPayDownText(typed(payDownCad));
     // Only when the currency changes: typing mustn't rewrite the box.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rate]);
@@ -85,12 +96,13 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
     setUpdating(true);
     const timer = setTimeout(() => {
       financialPlannerAPI.getOutlook({ targetMonths: years * 12, budget: budgetCad, debts: debtIds,
-                                       whatifExtra: whatifExtraCad, whatifLump: whatifLumpCad })
+                                       whatifExtra: whatifExtraCad, whatifLump: whatifLumpCad,
+                                       usage: focus === "usage" ? usageTarget : undefined })
         .then(p => { if (live) { setPlan(p); setError(""); setUpdating(false); } })
         .catch(() => { if (live) { setError("Couldn't load your plan. Try again in a moment."); setUpdating(false); } });
     }, 250);
     return () => { live = false; clearTimeout(timer); };
-  }, [years, budgetCad, debtIds, whatifExtraCad, whatifLumpCad]);
+  }, [years, budgetCad, debtIds, whatifExtraCad, whatifLumpCad, focus, usageTarget]);
 
   useEffect(() => {
     let live = true;
@@ -129,6 +141,11 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const used = withLimits.reduce((t, d) => t + d.balance, 0);
   const limits = withLimits.reduce((t, d) => t + d.limit, 0);
   const overall = limits ? used / limits * 100 : null;
+  // "Pay down $X": the first month the chosen debts are that much lower.
+  const chosenTotal = rows.reduce((t, d) => t + num(d.balance), 0);
+  const payDownGoal = num(payDownCad);
+  const payDownMonth = payDownGoal > 0 ? (s.balances || []).findIndex(b => chosenTotal - b >= payDownGoal) + 1 : 0;
+  const show = part => focus === "all" || (FOCUS_PARTS[focus] || []).includes(part);
 
   return (
     <div style={{ marginBottom: 28 }}>
@@ -140,7 +157,77 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
         <>
           <DebtPicker debts={plan.all_debts} selected={selected} other={plan.other_payments} fmt={fmt} onChange={chooseDebts} />
 
+          {/* What to show: just the answer you need */}
+          <div className="card" style={sectionGap}>
+            <div style={{ ...eyebrow, marginBottom: 8 }}>What do you want to see?</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {Object.entries(FOCUSES).map(([id, label]) => (
+                <button key={id} onClick={() => { setFocus(id); save("glacier_plan_focus", id); }} aria-pressed={focus === id}
+                  style={{ ...tapStyle, minHeight: 38, borderRadius: 20, padding: "0 14px", fontSize: 13, fontWeight: 600,
+                           background: focus === id ? "var(--accent-bg)" : "transparent", color: focus === id ? "var(--accent-text)" : "var(--text)",
+                           border: `1px solid ${focus === id ? "var(--accent)" : "var(--border)"}` }}>{label}</button>
+              ))}
+            </div>
+            {focus === "usage" && (
+              <div style={{ marginTop: 12, maxWidth: 220 }}>
+                <label style={labelStyle} htmlFor="plan-usage">Get card usage under (%)</label>
+                <input id="plan-usage" type="number" min="1" max="99" inputMode="numeric" style={fieldStyle} value={usageTarget}
+                  onChange={e => { const v = Math.min(Math.max(parseInt(e.target.value, 10) || 0, 0), 99); setUsageTarget(v || ""); if (v) save("glacier_plan_usage", String(v)); }} />
+              </div>
+            )}
+            {focus === "amount" && (
+              <div style={{ marginTop: 12, maxWidth: 260 }}>
+                <label style={labelStyle} htmlFor="plan-paydown">Pay off this much ({currency})</label>
+                <input id="plan-paydown" type="number" min="0" inputMode="decimal" style={fieldStyle} value={payDownText} placeholder="e.g. 5000"
+                  onChange={e => changeMoney(e.target.value, setPayDownText, setPayDownCad, "glacier_plan_paydown")} />
+              </div>
+            )}
+          </div>
+
+          {focus === "usage" && s.utilization && (
+            <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
+              {(() => {
+                const hit = s.utilization.overall[String(usageTarget)];
+                return hit ? (
+                  <>
+                    <div style={eyebrow}>All cards under {usageTarget}% by</div>
+                    <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.6px", marginTop: 2, color: hit.months === null ? "#dc2626" : "var(--text)" }}>
+                      {hit.months === 0 ? "Already there" : hit.months ? monthYear(hit.date) : "Not reached"}
+                    </div>
+                    <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 2 }}>
+                      {hit.months === 0 ? `You're at ${Math.round(overall)}% now.` : `Pay ${fmt(hit.amount)} off the cards to get there (you're at ${Math.round(overall)}% now).`}
+                    </div>
+                  </>
+                ) : <div style={{ fontSize: 13, color: "var(--muted2)" }}>Working it out...</div>;
+              })()}
+              <div style={{ marginTop: 12 }}>
+                {withLimits.map(d => (
+                  <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={s.utilization.cards[d.id]} targets={[usageTarget]} fmt={fmt} />
+                ))}
+              </div>
+              {noLimit > 0 && <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 8 }}>Cards without a limit in the Planner aren't included.</div>}
+            </div>
+          )}
+
+          {focus === "amount" && (
+            <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
+              {payDownGoal > 0 ? (
+                <>
+                  <div style={eyebrow}>{fmt(payDownGoal)} paid off by</div>
+                  <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.6px", marginTop: 2, color: payDownMonth > 0 ? "var(--text)" : "#dc2626" }}>
+                    {payDownGoal > chosenTotal ? "More than you owe" : payDownMonth > 0 ? monthYear(addMonthsIso(payDownMonth)) : "Not reached"}
+                  </div>
+                  <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 2 }}>
+                    {payDownMonth > 0 ? `${duration(payDownMonth)}, paying ${fmt(totalPayment)} a month (${fmt(totalExtra)} above the minimums).`
+                                      : `You owe ${fmt(chosenTotal)} on these debts.`}
+                  </div>
+                </>
+              ) : <div style={{ fontSize: 13, color: "var(--muted2)" }}>Type how much you want to pay off.</div>}
+            </div>
+          )}
+
           {/* Which money the plan is based on */}
+          {show("money") && <>
           <div style={{ ...sectionGap, display: "flex", gap: 6, overflowX: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
             {tabs.map(id => (
               <button key={id} onClick={() => setChosen(id)} aria-pressed={view === id} style={{
@@ -150,8 +237,10 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             ))}
           </div>
 
+          </>}
+
           {/* The answer */}
-          <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
+          {show("answer") && <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
             <div style={eyebrow}>{plan.other_payments > 0 ? "Chosen debts done by" : "Debt-free by"}</div>
             <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.6px", color: s.months ? "var(--text)" : "#dc2626", marginTop: 2 }}>
               {s.months ? monthYear(s.date) : "Not reached"}
@@ -178,13 +267,13 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                 Spending ({fmt(basis.living)}) looks higher than pay ({fmt(basis.pay)}). Your own transfers may be counted as spending, so check Accounts → Rules.
               </div>
             )}
-          </div>
+          </div>}
 
-          <WhatIf plan={plan} whatif={whatif} setWhatif={setWhatif} hourlyCad={hourlyCad} currency={currency}
-            fmt={fmt} updating={updating} />
+          {show("whatif") && <WhatIf plan={plan} whatif={whatif} setWhatif={setWhatif} hourlyCad={hourlyCad} currency={currency}
+            fmt={fmt} updating={updating} />}
 
           {/* Each debt */}
-          <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
+          {show("debts") && <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
             <div className="card-title" style={{ marginBottom: 2 }}>What to pay on each debt</div>
             <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>Next month. When one finishes, its payment moves to the next.</div>
             {rows.map(d => (
@@ -201,10 +290,10 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
 
           {/* Card usage */}
-          {s.utilization && (
+          {show("usage_all") && s.utilization && (
             <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
               <div className="card-title" style={{ marginBottom: 2 }}>Getting card usage down</div>
               <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>
@@ -219,6 +308,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
           )}
 
           {/* Everything else opens on demand */}
+          {show("details") && <>
           <Details title="Change my goal or amount" sub={`Goal: ${years} year${years === 1 ? "" : "s"}${basis.entered ? `, paying ${fmt(basis.budget + num(plan.other_payments))} a month` : ""}`}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               <div style={{ flex: "1 1 130px" }}>
@@ -273,16 +363,17 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
           <Details title="Debt over time" sub="Chart compared with minimums only">
             <BalanceChart plan={plan} view={view} fmt={fmt} rate={rate} />
           </Details>
+          </>}
         </>
       )}
 
-      {worth && (
+      {worth && show("details") && (
         <Details title="What you own and owe" sub={netWorthLine(worth, fmt, getRate)}>
           <Assets worth={worth} maturities={plan.maturities} fmt={fmt} getRate={getRate} />
         </Details>
       )}
 
-      {plan.actions.length > 0 && (
+      {plan.actions.length > 0 && show("details") && (
         <Details title="What to look at next" sub={`${plan.actions.length} thing${plan.actions.length === 1 ? "" : "s"}`}>
           {plan.actions.map((a, i) => {
             const fill = text => text.replace(/\{(\w+)\}/g, (_, k) => fmt(a.amounts[k]));

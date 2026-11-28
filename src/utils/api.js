@@ -572,8 +572,9 @@ export const financialPlannerAPI = {
     const res = await authFetch(`${FP_URL}/cash-flow/?${q}`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
   },
-  getOutlook: async ({ targetMonths, budget, debts, whatifExtra, whatifLump } = {}) => {
+  getOutlook: async ({ targetMonths, budget, debts, whatifExtra, whatifLump, usage } = {}) => {
     const q = new URLSearchParams();
+    if (usage) q.set("usage", usage);
     if (debts) q.set("debts", debts);
     if (whatifExtra > 0) q.set("whatif_extra", whatifExtra.toFixed(2));
     if (whatifLump > 0) q.set("whatif_lump", whatifLump.toFixed(2));
