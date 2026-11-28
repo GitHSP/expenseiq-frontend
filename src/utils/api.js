@@ -681,10 +681,11 @@ export const assistantAPI = {
   hideQuickQuestion: async (text) => handleResponse(await authFetch(`${BASE_URL}/assistant/quick-questions/`, {
     method: "DELETE", headers: getHeaders(true), body: JSON.stringify({ text }),
   })),
-  chat: async (messages) => {
+  // forceAi: skip the quick answers (the user said a quick answer missed the point).
+  chat: async (messages, { forceAi = false } = {}) => {
     const res = await authFetch(`${BASE_URL}/assistant/chat/`, {
       method: "POST", headers: getHeaders(true),
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}) }),
     });
     return handleResponse(res);
   },

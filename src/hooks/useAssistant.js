@@ -115,12 +115,13 @@ export function useAssistant() {
   }, [pushToSync]);
 
   // `retry`: ask again after a failed reply, without adding the question twice.
-  const sendMessage = useCallback(async (text, { retry = false } = {}) => {
+  // `forceAi`: ask the AI properly when a quick answer missed the point.
+  const sendMessage = useCallback(async (text, { retry = false, forceAi = false } = {}) => {
     const trimmed = (text || "").trim();
     if (!trimmed || sending || !dekRef.current) return null;
 
     setError(null);
-    if (!retry) await saveMessage({ role: "user", content: trimmed });
+    if (!retry && !forceAi) await saveMessage({ role: "user", content: trimmed });
     setSending(true);
 
     try {
@@ -128,11 +129,15 @@ export function useAssistant() {
       const decrypted = await Promise.all(historyRecords.map(r => decryptRecord(dekRef.current, r)));
       // Error notes aren't part of the conversation, and the last 30
       // messages are plenty of context (and keep requests quick).
-      const history = decrypted.filter(m => !m.isError).map(m => ({ role: m.role, content: m.content })).slice(-30);
+      // Asking properly: leave out quick answers, so the question is the last thing sent.
+      const history = decrypted.filter(m => !m.isError && !(forceAi && m.quick))
+        .map(m => ({ role: m.role, content: m.content })).slice(-30);
       while (history.length && history[0].role !== "user") history.shift();
-      const data = await assistantAPI.chat(history);
+      while (history.length && history[history.length - 1].role !== "user") history.pop();
+      const data = await assistantAPI.chat(history, { forceAi });
 
-      await saveMessage({ role: "assistant", content: data.reply || "Done.", actions: data.actions || [] });
+      await saveMessage({ role: "assistant", content: data.reply || "Done.", actions: data.actions || [],
+                          ...(data.quick ? { quick: true, askedText: trimmed } : {}) });
       return data;
     } catch (err) {
       // Safari says "Load failed", Chrome "Failed to fetch": the connection

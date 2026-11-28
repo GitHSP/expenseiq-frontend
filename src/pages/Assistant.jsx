@@ -220,7 +220,7 @@ function ActionChips({ actions }) {
   );
 }
 
-function MessageBubble({ message, onRetry, canRetry }) {
+function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
   const isUser = message.role === "user";
   return (
     <div style={{
@@ -245,6 +245,13 @@ function MessageBubble({ message, onRetry, canRetry }) {
         )}
         {message.isError ? stripEmoji(message.content) : isUser ? message.content : <RichText text={message.content} />}
         {!isUser && <ActionChips actions={message.actions} />}
+        {message.quick && message.askedText && onAskAi && (
+          <button onClick={() => onAskAi(message.askedText)}
+            style={{ display: "block", marginTop: 8, fontSize: 12, fontWeight: 600, color: "var(--accent-text)",
+                     background: "none", border: "none", padding: "4px 0", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>
+            Not what you asked? Ask Aurora properly
+          </button>
+        )}
         {message.isError && message.retryText && canRetry && (
           <button onClick={() => onRetry(message.retryText)}
             style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 8, fontSize: 12, fontWeight: 700,
@@ -477,7 +484,11 @@ export default function Assistant({ onActionsTaken, onClose }) {
                 onRetry={async text => {
                   const data = await sendMessage(text, { retry: true });
                   if (data?.actions?.length && onActionsTaken) onActionsTaken(data.actions);
-                }} />
+                }}
+                onAskAi={i === messages.length - 1 && !sending ? async text => {
+                  const data = await sendMessage(text, { forceAi: true });
+                  if (data?.actions?.length && onActionsTaken) onActionsTaken(data.actions);
+                } : undefined} />
             ))}
             {sending && (
               <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: 14 }}>
