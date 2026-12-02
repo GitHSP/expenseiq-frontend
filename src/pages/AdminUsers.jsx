@@ -8,7 +8,7 @@ import { adminAPI } from "../utils/api";
 
 const LABELS = {
   day: "My day", dashboard: "Dashboard", expenses: "Expenses", analytics: "Analytics", payments: "Planner",
-  accounts: "Accounts", investments: "Invest", activity: "Activity", aurora: "Aurora (AI)",
+  accounts: "Accounts", investments: "Invest", activity: "Activity", citizen: "Citizenship", aurora: "Aurora (AI)",
 };
 
 function UserRow({ u, pages, onSave }) {

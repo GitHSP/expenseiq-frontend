@@ -413,6 +413,18 @@ export const adminAPI = {
   })),
 };
 
+// Citizenship record: trips, time before PR, addresses, work and study.
+const citizen = async (path, method = "GET", body) => handleResponse(await authFetch(`${FP_URL}/citizen/${path}`, {
+  method, headers: getHeaders(true), ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+}));
+export const citizenAPI = {
+  get: () => citizen(""),
+  save: (data) => citizen("", "PUT", data),
+  add: (kind, data) => citizen(`${kind}/`, "POST", data),
+  update: (kind, id, data) => citizen(`${kind}/${id}/`, "PATCH", data),
+  remove: (kind, id) => citizen(`${kind}/${id}/`, "DELETE"),
+};
+
 export const dayAPI = {
   get: () => day(""),
   saveProfile: (data) => day("profile/", "PUT", data),

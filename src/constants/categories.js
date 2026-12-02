@@ -51,6 +51,7 @@ export const NAV_ITEMS = [
   { id: "payments",   label: "Planner",    icon: "clipboard" },
   { id: "accounts",   label: "Accounts",   icon: "landmark" },
   { id: "investments", label: "Invest",    icon: "piggy-bank" },
+  { id: "citizen",    label: "Citizenship", icon: "plane" },
   { id: "activity",   label: "Activity",   icon: "history" },
   { id: "profile",    label: "Profile",    icon: "user" },
 ];

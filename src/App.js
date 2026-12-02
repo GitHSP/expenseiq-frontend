@@ -44,6 +44,7 @@ import Activity           from "./pages/Activity";
 import Accounts           from "./pages/Accounts";
 import Investments        from "./pages/Investments";
 import MyDay from "./pages/MyDay";
+import Citizenship from "./pages/Citizenship";
 import Icon               from "./components/Icon";
 
 export default function App() {
@@ -499,7 +500,10 @@ async function handleLogout() {
       case "users":
         return <AdminUsers />;
       case "day":
-        return <MyDay expenses={expenses} fmt={formatAmount} onOpenMoney={can("dashboard") ? () => setView("dashboard") : undefined} />;
+        return <MyDay expenses={expenses} fmt={formatAmount} onOpenMoney={can("dashboard") ? () => setView("dashboard") : undefined}
+                      onOpenCitizen={can("citizen") ? () => setView("citizen") : undefined} />;
+      case "citizen":
+        return <Citizenship />;
       case "investments":
         return <Investments getRate={getRate} currency={currency} formatAmount={formatAmount}
                             showToast={showToast} recurring={recurring} />;

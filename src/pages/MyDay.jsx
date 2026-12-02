@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "../components/Icon";
-import { dayAPI } from "../utils/api";
+import { citizenAPI, dayAPI } from "../utils/api";
+import { niceDate } from "./Citizenship";
 import QuoteCard from "../components/QuoteCard";
 import { FocusBar, MoneyToday, SmokeCard, startFocus } from "../components/DayExtras";
 
@@ -236,7 +237,33 @@ function Week({ data, start, onSaved, run }) {
   );
 }
 
-export default function MyDay({ expenses, fmt, onOpenMoney }) {
+// Citizenship days on the home page; tap to open the full record.
+function CitizenCard({ onOpen }) {
+  const [c, setC] = useState(null);
+  useEffect(() => { citizenAPI.get().then(setC).catch(() => {}); }, []);
+  if (!c) return null;
+  const n = c.counted;
+  const line = !c.pr_date ? "Add your PR date and trips to count your days"
+    : c.eligible_now ? `${n.total.toLocaleString()} of ${n.needed.toLocaleString()} days · you can apply now`
+    : `${n.total.toLocaleString()} of ${n.needed.toLocaleString()} days${c.eligible_on ? ` · apply from ${niceDate(c.eligible_on)}` : ""}`;
+  const sub = c.away_now ? `Away now: ${c.away_now.destination}`
+    : c.next_trip ? `Next trip: ${c.next_trip.destination}, ${niceDate(c.next_trip.left)}` : "In Canada";
+  return (
+    <button className="card" onClick={onOpen}
+      style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, marginBottom: 10, cursor: "pointer", fontFamily: "inherit",
+               color: "var(--text)", textAlign: "left" }}>
+      <Icon name="plane" size={18} color="var(--accent-text)" />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontWeight: 700, fontSize: 14 }}>Citizenship</span>
+        <span style={{ display: "block", fontSize: 13 }}>{line}</span>
+        <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{sub}</span>
+      </span>
+      <Icon name="chevron-right" size={16} color="var(--muted)" />
+    </button>
+  );
+}
+
+export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("today");
@@ -261,6 +288,7 @@ export default function MyDay({ expenses, fmt, onOpenMoney }) {
   return (
     <div style={{ maxWidth: 640, margin: "0 auto" }}>
       <div className="page-head"><h1 style={{ margin: 0, fontSize: 24 }}>My day</h1></div>
+      {onOpenCitizen && <CitizenCard onOpen={onOpenCitizen} />}
       <QuoteCard expenses={expenses} fmt={fmt} />
       <FocusBar run={run} />
       {data.smoke && <SmokeCard smoke={data.smoke} fmt={fmt} run={run} />}

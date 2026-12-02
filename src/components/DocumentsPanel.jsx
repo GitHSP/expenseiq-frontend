@@ -5,21 +5,25 @@ import { documentsAPI } from "../utils/api";
 // Documents for one investment or account: contracts, illustrations and
 // statements, stored encrypted on the server. Upload, open, delete.
 
-const KINDS = { policy: "Policy / contract", illustration: "Illustration", statement: "Statement", receipt: "Receipt", other: "Other" };
+const KINDS = { policy: "Policy / contract", illustration: "Illustration", statement: "Statement", receipt: "Receipt",
+                identity: "ID / immigration", travel: "Travel", other: "Other" };
 const size = b => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const when = iso => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export default function DocumentsPanel({ investment, account, defaultKind = "other" }) {
+// kinds: show only these types (e.g. ["identity", "travel"]) when not tied to an investment or account.
+export default function DocumentsPanel({ investment, account, kinds, defaultKind = "other" }) {
   const [docs, setDocs] = useState(null);
   const [kind, setKind] = useState(defaultKind);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const pick = useRef(null);
-  const filter = investment ? { investment } : { account };
+  const filter = investment ? { investment } : account ? { account } : {};
+  const kindsKey = (kinds || []).join(",");
 
   const load = useCallback(() => {
-    documentsAPI.list(investment ? { investment } : { account }).then(setDocs).catch(() => setErr("Couldn't load documents."));
-  }, [investment, account]);
+    documentsAPI.list(investment ? { investment } : account ? { account } : kindsKey ? { kinds: kindsKey } : {})
+      .then(setDocs).catch(() => setErr("Couldn't load documents."));
+  }, [investment, account, kindsKey]);
   useEffect(() => { load(); }, [load]);
 
   async function upload(files) {
@@ -57,7 +61,7 @@ export default function DocumentsPanel({ investment, account, defaultKind = "oth
       <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
         <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Document type"
           style={{ background: "var(--card)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 8, padding: "7px 8px", fontSize: 13 }}>
-          {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(KINDS).filter(([k]) => !kinds || kinds.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button className="btn-secondary" disabled={busy} style={{ padding: "7px 12px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 5 }}
           onClick={() => pick.current?.click()}>
