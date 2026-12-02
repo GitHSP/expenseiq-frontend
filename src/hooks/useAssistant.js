@@ -39,6 +39,7 @@ export function useAssistant() {
   const [syncError, setSyncError]     = useState(null);
 
   const dekRef = useRef(null);
+  const runningRef = useRef(null);          // the reply being worked out: { id, controller, stopped }
   const syncEnabledRef = useRef(syncEnabled);
   useEffect(() => { syncEnabledRef.current = syncEnabled; }, [syncEnabled]);
 
@@ -123,6 +124,9 @@ export function useAssistant() {
     setError(null);
     if (!retry && !forceAi) await saveMessage({ role: "user", content: trimmed });
     setSending(true);
+    const run = { id: (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 40),
+                  controller: new AbortController(), stopped: false };
+    runningRef.current = run;
 
     try {
       const historyRecords = await getAllMessages();
@@ -134,12 +138,18 @@ export function useAssistant() {
         .map(m => ({ role: m.role, content: m.content })).slice(-30);
       while (history.length && history[0].role !== "user") history.shift();
       while (history.length && history[history.length - 1].role !== "user") history.pop();
-      const data = await assistantAPI.chat(history, { forceAi });
+      const data = await assistantAPI.chat(history, { forceAi, requestId: run.id, signal: run.controller.signal });
+      if (run.stopped) throw new DOMException("Stopped", "AbortError");
 
       await saveMessage({ role: "assistant", content: data.reply || "Done.", actions: data.actions || [],
                           ...(data.quick ? { quick: true, askedText: trimmed } : {}) });
       return data;
     } catch (err) {
+      if (run.stopped || err?.name === "AbortError") {
+        await saveMessage({ role: "assistant", content: "Stopped. Anything Aurora had already changed before you pressed Stop is kept.",
+                            isError: true, stopped: true, retryText: trimmed });
+        return null;
+      }
       // Safari says "Load failed", Chrome "Failed to fetch": the connection
       // dropped or the server took too long / was restarting.
       const network = err instanceof TypeError || /load failed|failed to fetch|networkerror/i.test(err.message || "");
@@ -150,9 +160,19 @@ export function useAssistant() {
       await saveMessage({ role: "assistant", content: message, isError: true, retryText: trimmed });
       return null;
     } finally {
+      if (runningRef.current === run) runningRef.current = null;
       setSending(false);
     }
   }, [sending, saveMessage]);
+
+  // Stop: drop the reply here and tell the server to stop at its next step.
+  const stopReply = useCallback(() => {
+    const run = runningRef.current;
+    if (!run || run.stopped) return;
+    run.stopped = true;
+    assistantAPI.stopChat(run.id).catch(() => {});
+    run.controller.abort();
+  }, []);
 
   const resetConversation = useCallback(async () => {
     await clearMessages();
@@ -234,7 +254,7 @@ export function useAssistant() {
 
   return {
     messages, loaded, sending, error,
-    sendMessage, resetConversation,
+    sendMessage, stopReply, resetConversation,
     syncEnabled, syncBusy, syncError, enableSync, disableSync,
   };
 }

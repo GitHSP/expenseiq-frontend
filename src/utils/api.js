@@ -697,13 +697,17 @@ export const assistantAPI = {
     method: "DELETE", headers: getHeaders(true), body: JSON.stringify({ text }),
   })),
   // forceAi: skip the quick answers (the user said a quick answer missed the point).
-  chat: async (messages, { forceAi = false } = {}) => {
+  // requestId + signal: so Stop can cancel it here and tell the server to stop too.
+  chat: async (messages, { forceAi = false, requestId, signal } = {}) => {
     const res = await authFetch(`${BASE_URL}/assistant/chat/`, {
-      method: "POST", headers: getHeaders(true),
-      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}) }),
+      method: "POST", headers: getHeaders(true), signal,
+      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}), ...(requestId ? { request_id: requestId } : {}) }),
     });
     return handleResponse(res);
   },
+  stopChat: async (requestId) => handleResponse(await authFetch(`${BASE_URL}/assistant/chat/stop/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify({ request_id: requestId }),
+  })),
 
   // ── Phase 2: sync — server only ever sees opaque ciphertext ──
   getEncryptionKey: async () => {

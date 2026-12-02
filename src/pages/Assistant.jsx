@@ -365,7 +365,7 @@ const syncInputStyle = {
 // Rendered inside the floating AssistantWidget panel, which sets its size.
 export default function Assistant({ onActionsTaken, onClose }) {
   const {
-    messages, loaded, sending, error, sendMessage, resetConversation,
+    messages, loaded, sending, error, sendMessage, stopReply, resetConversation,
     syncEnabled, syncBusy, syncError, enableSync, disableSync,
   } = useAssistant();
   const [input, setInput] = useState("");
@@ -550,22 +550,31 @@ export default function Assistant({ onActionsTaken, onClose }) {
             outline:      "none",
           }}
         />
-        <button
-          onClick={() => handleSend()}
-          disabled={sending || !input.trim()}
-          style={{
-            fontSize:     14,
-            fontWeight:   600,
-            color:        "var(--accent-ink)",
-            background:   sending || !input.trim() ? "var(--faint)" : "var(--accent)",
-            border:       "none",
-            borderRadius: 10,
-            padding:      "0 20px",
-            cursor:       sending || !input.trim() ? "default" : "pointer",
-          }}
-        >
-          Send
-        </button>
+        {sending ? (
+          <button onClick={stopReply} aria-label="Stop the reply"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 600, color: "var(--text)",
+                     background: "var(--card)", border: "1px solid var(--border)", borderRadius: 10, padding: "0 16px",
+                     cursor: "pointer", fontFamily: "inherit" }}>
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 2, background: "currentColor" }} /> Stop
+          </button>
+        ) : (
+          <button
+            onClick={() => handleSend()}
+            disabled={!input.trim()}
+            style={{
+              fontSize:     14,
+              fontWeight:   600,
+              color:        "var(--accent-ink)",
+              background:   !input.trim() ? "var(--faint)" : "var(--accent)",
+              border:       "none",
+              borderRadius: 10,
+              padding:      "0 20px",
+              cursor:       !input.trim() ? "default" : "pointer",
+            }}
+          >
+            Send
+          </button>
+        )}
       </div>
     </div>
   );

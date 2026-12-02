@@ -14,6 +14,7 @@ const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
 
 const REASONS = { vacation: "Vacation", family: "Family", work: "Work", study: "Study", other: "Other" };
 const STATUSES = { work: "Work permit", study: "Study permit", visitor: "Visitor", protected: "Protected person", other: "Other" };
+const DOCS = { passport: "Passport", pr_card: "PR card", travel_doc: "Other travel document" };
 const ACTIVITY = { work: "Work", study: "Study", self: "Self-employed", none: "Not working", other: "Other" };
 
 // Each list: its fields (in form order) and how one row reads.
@@ -56,8 +57,20 @@ const LISTS = {
     ],
     line: a => ({ title: a.name || ACTIVITY[a.kind], sub: `${[a.role, ACTIVITY[a.kind], a.city].filter(Boolean).join(" · ")} · ${range(a.start, a.end)}` }),
   },
+  passports: {
+    title: "Passports and travel documents", add: "Add a document", empty: "The application asks for every passport and travel document you held in the last 5 years, including expired ones.",
+    fields: [
+      { k: "kind", label: "Type", options: DOCS },
+      { k: "country", label: "Country", placeholder: "e.g. India" },
+      { k: "number", label: "Number", hint: "Stored encrypted" },
+      { k: "issued", label: "Issued", type: "date" },
+      { k: "expires", label: "Expires", type: "date" },
+    ],
+    line: d => ({ title: `${DOCS[d.kind]}${d.country ? ` · ${d.country}` : ""}`,
+                  sub: `${d.number ? `No. ${d.number} · ` : ""}${d.issued || d.expires ? range(d.issued, d.expires, "no expiry") : "No dates"}` }),
+  },
   stays: {
-    title: "In Canada before PR", add: "Add a permit", empty: "Time in Canada on a work or study permit before PR counts as half days (up to 365).",
+    title: "In Canada before PR", add: "Add a permit", empty: "Came as a student or worker? Add each study or work permit (and any visitor time) before PR. Every day counts as half a day, up to 365.",
     fields: [
       { k: "status", label: "Status", options: STATUSES },
       { k: "start", label: "From", type: "date", required: true },
@@ -69,7 +82,7 @@ const LISTS = {
 };
 
 const TABS = [["overview", "Overview"], ["trips", "Trips"], ["addresses", "Addresses"], ["activities", "Work & study"],
-              ["stays", "Before PR"], ["documents", "Documents"]];
+              ["stays", "Before PR"], ["passports", "Passports"], ["documents", "Documents"]];
 
 export default function Citizenship() {
   const [data, setData] = useState(null);
@@ -126,9 +139,40 @@ function Overview({ data, run, onOpen }) {
   const [pr, setPr] = useState(data.pr_date || "");
   const pct = Math.min(100, Math.round(c.total / c.needed * 100));
   const gapList = [["addresses", "Addresses", data.gaps.addresses], ["activities", "Work and study", data.gaps.activities]];
+  const [lang, setLang] = useState(data.language_proof || "");
+  const filed = data.taxes.filed;
+  const toggleYear = y => run(() => citizenAPI.save({ tax_years_filed: filed.includes(y) ? filed.filter(x => x !== y) : [...filed, y] }));
+  const open = { days: null, taxes: null, language: null, addresses: "addresses", activities: "activities", police: "trips" };
 
   return (
     <>
+      {data.pr_date && !data.has_stays && (
+        <div className="card" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12, borderColor: "var(--accent-border)", background: "var(--accent-bg)" }}>
+          <Icon name="briefcase" size={18} color="var(--accent-text)" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>Came as a student or worker?</div>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>Days on a study or work permit before PR count as half days, up to 365. Add your permit dates.</div>
+          </div>
+          <button className="btn-primary" style={{ padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap" }} onClick={() => onOpen("stays")}>Add</button>
+        </div>
+      )}
+
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div className="label">Ready to apply?</div>
+        {data.checklist.map(c => (
+          <button key={c.id} onClick={() => open[c.id] && onOpen(open[c.id])} disabled={!open[c.id]}
+            style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "9px 0", background: "none", border: "none",
+                     borderTop: "1px solid var(--subtle2)", cursor: open[c.id] ? "pointer" : "default", fontFamily: "inherit", color: "var(--text)", textAlign: "left" }}>
+            <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center",
+                                             background: c.done ? "#16a34a" : "transparent", border: c.done ? "none" : "2px solid var(--border)" }}>
+              {c.done && <Icon name="check" size={12} color="#fff" />}
+            </span>
+            <span style={{ flex: 1, fontSize: 14 }}>
+              {c.id === "police" ? (c.done ? "No police certificates needed" : `Police certificate needed: ${c.note}`) : c.label}
+            </span>
+            </button>
+        ))}
+      </div>
       <div className="card" style={{ marginBottom: 12 }}>
         {!data.pr_date ? (
           <div style={{ fontSize: 14, marginBottom: 12 }}>Enter the day you became a permanent resident to start counting.</div>
@@ -179,18 +223,47 @@ function Overview({ data, run, onOpen }) {
         ))}
       </div>
 
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div className="label">Taxes filed ({filed.length} of {data.taxes.needed} needed)</div>
+        <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 8 }}>Tap each year you filed a tax return in Canada.</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {data.taxes.years.map(y => (
+            <button key={y} onClick={() => toggleYear(y)} aria-pressed={filed.includes(y)}
+              style={{ minHeight: 38, padding: "0 14px", borderRadius: 20, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                       background: filed.includes(y) ? "var(--accent-bg)" : "transparent", color: filed.includes(y) ? "var(--accent-text)" : "var(--text)",
+                       border: `1px solid ${filed.includes(y) ? "var(--accent)" : "var(--border)"}` }}>
+              {filed.includes(y) ? "✓ " : ""}{y}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 12 }}>
+        <label className="label" htmlFor="lang-proof">Proof of English or French</label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input id="lang-proof" className="input" style={{ flex: "1 1 220px" }} value={lang} onChange={e => setLang(e.target.value)}
+            placeholder="e.g. Diploma, college name, 2022" />
+          {lang !== (data.language_proof || "") && (
+            <button className="btn-primary" style={{ padding: "10px 16px" }} onClick={() => run(() => citizenAPI.save({ language_proof: lang }))}>Save</button>
+          )}
+        </div>
+        <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 4 }}>
+          A diploma or degree from a Canadian college or university taught in English or French usually counts, as do approved test results (CELPIP, IELTS General). Keep a copy under Documents.
+        </div>
+      </div>
+
       {data.countries.length > 0 && (
         <div className="card" style={{ marginBottom: 12 }}>
           <div className="label">Days outside Canada by country (last 5 years)</div>
           {data.countries.map(r => (
             <div key={r.country} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderTop: "1px solid var(--subtle2)", fontSize: 14 }}>
               <span>{r.country}</span>
-              <span style={{ fontWeight: 600, color: r.days >= 183 ? "#d97706" : "var(--text)" }}>{plural(r.days, "day")}</span>
+              <span style={{ fontWeight: 600, color: data.police.some(x => x.country === r.country) ? "#d97706" : "var(--text)" }}>{plural(r.days, "day")}</span>
             </div>
           ))}
-          {data.countries.some(r => r.days >= 183) && (
+          {data.police.length > 0 && (
             <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 6 }}>
-              183 days or more in one country: IRCC may ask for a police certificate from there.
+              Police certificates are for a stay of 183 days or more in a row in one country in the last 4 years (shown in the checklist above).
             </div>
           )}
         </div>
