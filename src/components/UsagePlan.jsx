@@ -108,6 +108,28 @@ export default function UsagePlan({ fmt }) {
               )}
             </>
           ) : <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 8 }}>No target for this month.</div>}
+          {(data.months || []).length > 1 && (
+            <div style={{ marginTop: 14 }}>
+              <div style={eyebrow}>Month by month, interest included</div>
+              {data.months.map((m, i) => (
+                <div key={m.month} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid var(--subtle2)" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{monthName(m.month)}{m.target ? ` · ${m.target}%` : ""}</span>
+                    <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
+                      {i === 0 ? "This month's interest is already in your balances" : `+ ${fmt(Number(m.interest_added))} interest`}
+                      {" · "}ends at {Math.round(m.usage_after)}%
+                    </span>
+                  </span>
+                  <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: "nowrap" }}>
+                    {m.target ? (Number(m.pay_off) > 0 ? `Pay ${fmt(Number(m.pay_off))} off` : "On track") : "No target"}
+                  </span>
+                </div>
+              ))}
+              <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
+                Glacier adds a month's interest to each card when the month starts. An estimate: new spending isn't counted.
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
