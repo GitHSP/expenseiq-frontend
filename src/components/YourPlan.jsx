@@ -188,6 +188,9 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
               {(() => {
                 const hit = s.utilization.overall[String(usageTarget)];
+                // Same total as the card list below (each card is rounded up on its own).
+                const cardHits = withLimits.map(d => (s.utilization.cards[d.id] || {})[String(usageTarget)]);
+                const cardsOff = cardHits.every(Boolean) ? cardHits.reduce((t, h) => t + h.amount, 0) : hit && hit.amount;
                 return hit ? (
                   <>
                     <div style={eyebrow}>All cards under {usageTarget}% by</div>
@@ -195,16 +198,12 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                       {hit.months === 0 ? "Already there" : hit.months ? monthYear(hit.date) : "Not reached"}
                     </div>
                     <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 2 }}>
-                      {hit.months === 0 ? `You're at ${Math.round(overall)}% now.` : `Pay ${fmt(hit.amount)} off the cards to get there (you're at ${Math.round(overall)}% now).`}
+                      {hit.months === 0 ? `You're at ${Math.round(overall)}% now.` : `You're using ${Math.round(overall)}% of your limits now. Paying ${fmt(cardsOff)} off the cards gets you there. Here's each card:`}
                     </div>
                   </>
                 ) : <div style={{ fontSize: 13, color: "var(--muted2)" }}>Working it out...</div>;
               })()}
-              <div style={{ marginTop: 12 }}>
-                {withLimits.map(d => (
-                  <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={s.utilization.cards[d.id]} targets={usageTarget ? [usageTarget] : []} fmt={fmt} />
-                ))}
-              </div>
+              <UsageBreakdown cards={rows.filter(d => d.limit)} hits={s.utilization.cards} target={usageTarget} fmt={fmt} />
               {noLimit > 0 && <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 8 }}>Cards without a limit in the Planner aren't included.</div>}
             </div>
           )}
@@ -459,6 +458,69 @@ function DebtPicker({ debts, selected, other, fmt, onChange }) {
           The others keep getting their {fmt(other)} a month, so that comes out first.
         </div>
       )}
+    </div>
+  );
+}
+
+// Card by card: what you owe, where it has to get to, how much comes off,
+// what you pay it this month and when it gets there. Soonest first.
+function UsageBreakdown({ cards, hits, target, fmt }) {
+  if (!target) return null;
+  const list = cards.map(d => {
+    const hit = (hits[d.id] || {})[String(target)];
+    const goal = Math.floor(num(d.limit) * target / 100);
+    return { ...d, hit, goal, off: hit ? hit.amount : Math.max(Math.ceil(num(d.balance) - goal), 0) };
+  }).sort((a, b) => {
+    const m = x => (x.hit ? (x.hit.months === null ? 9999 : x.hit.months) : 9998);
+    return m(a) - m(b);
+  });
+  const totalOff = list.reduce((t, d) => t + d.off, 0);
+  const totalPay = list.reduce((t, d) => t + num(d.payment), 0);
+  const cell = { fontSize: 11, color: "var(--muted2)", fontWeight: 600 };
+  const val = { fontSize: 14, fontWeight: 700, color: "var(--text)", marginTop: 1, overflowWrap: "anywhere" };
+  return (
+    <div style={{ marginTop: 12 }}>
+      {list.map((d, i) => {
+        const done = d.hit && d.hit.months === 0;
+        return (
+          <div key={d.id} style={{ padding: "10px 0", borderTop: "1px solid var(--subtle2)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{i + 1}. {d.name}</span>
+              <span style={{ whiteSpace: "nowrap", fontSize: 13, fontWeight: 700, color: done ? EXTRA : d.hit && d.hit.months === null ? "#dc2626" : "var(--text)" }}>
+                {done ? `Already under ${target}%` : !d.hit ? "…" : d.hit.months === null ? "Not reached" : `Under ${target}% by ${monthYear(d.hit.date)}`}
+              </span>
+            </div>
+            <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 2 }}>
+              You owe {fmt(d.balance)} of your {fmt(d.limit)} limit ({Math.round(num(d.utilization))}% used)
+            </div>
+            {!done && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, marginTop: 8 }}>
+                <div><div style={cell}>Bring it down to</div><div style={val}>{fmt(d.goal)}</div></div>
+                <div><div style={cell}>Amount to pay off</div><div style={val}>{fmt(d.off)}</div></div>
+                <div>
+                  <div style={cell}>This month</div>
+                  <div style={val}>{fmt(d.payment)}</div>
+                  <div style={{ fontSize: 11, color: d.months === 1 ? EXTRA : "var(--muted2)", marginTop: 1 }}>
+                    {d.months === 1 ? "Pays it off, with interest"
+                      : d.extra >= 1 ? `Minimum ${fmt(d.minimum)} + ${fmt(d.extra)} extra`
+                      : "Minimum only for now"}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "10px 0 0", borderTop: "1px solid var(--border)", fontSize: 14, fontWeight: 800, color: "var(--text)" }}>
+        <span>Total to pay off</span>
+        <span>{fmt(totalOff)}</span>
+      </div>
+      <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 4 }}>
+        You pay {fmt(totalPay)} on these cards this month.
+      </div>
+      <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
+        Extra money goes to one card at a time. When a card is paid off, its payment moves to the next card, so the later ones speed up. Interest can move the dates a little.
+      </div>
     </div>
   );
 }
