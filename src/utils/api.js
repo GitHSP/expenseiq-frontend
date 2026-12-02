@@ -553,6 +553,11 @@ export const financialPlannerAPI = {
   },
   // Analytics > Insights: cash flow forecast, interest and fees, subscriptions, trends, habit cost.
   getInsights: async () => handleResponse(await authFetch(`${FP_URL}/insights/`, { headers: getHeaders(true) })),
+  // Card usage plan: a target % per month, and what to pay each card this month.
+  getUsagePlan: async () => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, { headers: getHeaders(true) })),
+  saveUsagePlan: async (targets) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
+    method: "PUT", headers: getHeaders(true), body: JSON.stringify({ targets }),
+  })),
   getDebtHistory: async () => {
     const res = await authFetch(`${FP_URL}/debts/history/`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Icon from "./Icon";
+import UsagePlan from "./UsagePlan";
 import { financialPlannerAPI } from "../utils/api";
 
 // Analytics → Your plan. The answer comes first: when you're done, what to pay
@@ -183,6 +184,8 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
               </div>
             )}
           </div>
+
+          {focus === "usage" && <UsagePlan fmt={fmt} />}
 
           {focus === "usage" && s.utilization && (
             <div className="card" style={{ ...sectionGap, opacity: updating ? 0.6 : 1, transition: "opacity 0.15s" }}>
