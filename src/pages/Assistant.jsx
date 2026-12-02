@@ -117,13 +117,21 @@ function Heads({ onAsk }) {
   );
 }
 
-// Light formatting for Aurora's replies: **bold**, "- " bullet lists and
+// Light formatting for Aurora's replies: **bold**, !!important!! (red, bold), "- " bullet lists and
 // "| a | b |" tables. Built from React elements (text is never parsed as
 // HTML), so anything in a reply is shown, not run.
 // Markdown escapes ("upg\*paymentico") are shown without the backslash.
 const unescape = s => s.replace(/\\([*_#|`[\]()>~-])/g, "$1");
 
+// !!text!! marks what matters most (due today, over a limit, a warning): red and bold.
 function Inline({ text }) {
+  return String(text).split(/(!!(?:[^!]|![^!])+!!)/g).map((part, i) =>
+    part.startsWith("!!") && part.endsWith("!!") && part.length > 4
+      ? <strong key={i} className="aurora-important"><Bold text={part.slice(2, -2).replace(/\*\*/g, "")} /></strong>
+      : <Bold key={i} text={part} />);
+}
+
+function Bold({ text }) {
   // Bold first (it may contain escaped stars), then everything else.
   return String(text).split(/(\*\*(?:\\.|[^*\\])+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") && part.length > 4

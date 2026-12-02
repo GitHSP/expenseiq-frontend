@@ -912,6 +912,8 @@ button:active:not(:disabled) { transform: scale(0.97); }
 
 /* ── Aurora ── */
 .aurora { padding: 16px; }
+.aurora-important { color: #dc2626; font-weight: 700; }
+body.dark .aurora-important { color: #f87171; }
 .aurora-list { padding: 16px; }
 .aurora-bubble.user { max-width: 82%; }
 .aurora-bubble.bot  { max-width: 92%; }

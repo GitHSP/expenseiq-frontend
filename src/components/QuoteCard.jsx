@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Icon from "./Icon";
 
-// My day: a strong line to start the day, mostly about quitting smoking,
+// My day: a strong line to start the day: quitting smoking, drinking less, the mind,
 // with what smoking cost this month and last (from the user's expenses).
 // A new one each day; "Another" shows the next.
 
@@ -28,6 +28,15 @@ const QUOTES = [
   "Breathe in deep. That's what you're fighting for.",
   "Small wins every day become a new life. Win today.",
   "Your future self is watching. Make them proud.",
+  // Drinking less, and looking after your mind.
+  "A clear head tomorrow is worth more than a drink tonight.",
+  "Drinking borrows happiness from tomorrow and charges interest.",
+  "Say no to the first one. It's the only one you have to say no to.",
+  "Sober mornings are where your best days start.",
+  "Hard days don't last. Get through this one gently.",
+  "Talk to someone today. Saying it out loud makes it lighter.",
+  "Be as kind to yourself as you'd be to a friend going through this.",
+  "Progress isn't a straight line. A bad day doesn't erase the good ones.",
   "You are not your habits. You can change them, starting now.",
   "Freedom is not needing anything to feel okay.",
   "Hard days build strong people. This is one of them.",

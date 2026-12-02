@@ -93,7 +93,8 @@ export default function UsagePlan({ fmt }) {
                       <span style={{ minWidth: 0 }}>
                         <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{p.name}</span>
                         <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
-                          {Number(p.extra) > 0 ? `Minimum ${fmt(Number(p.minimum))} + ${fmt(Number(p.extra))} extra` : "Minimum"}
+                          {p.below_statement ? `Up since the statement (${fmt(Number(p.below_statement.statement_balance))}): at least ${fmt(Number(p.below_statement.at_least))} to end ${fmt(Number(p.below_statement.aim))} or lower`
+                            : Number(p.extra) > 0 ? `Minimum ${fmt(Number(p.minimum))} + ${fmt(Number(p.extra))} extra` : "Minimum"}
                           {p.due_day ? ` · due the ${ordinal(p.due_day)}` : ""}
                         </span>
                       </span>
@@ -101,7 +102,7 @@ export default function UsagePlan({ fmt }) {
                     </div>
                   ))}
                   <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
-                    Extra goes to the highest interest card first. Based on today's balances, before new spending and interest.
+                    A card that's gone up since its last statement gets enough to end at least $50 below that statement, after interest. The rest goes to the highest interest card first. Based on today's balances, before new spending.
                   </div>
                 </div>
               )}
