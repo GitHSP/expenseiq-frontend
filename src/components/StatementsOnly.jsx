@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { backupAPI, expensesAPI } from "../utils/api";
 
-// Follow the statements only: remove every expense that was typed in, and let
-// the uploaded statements be the record. Shows what will happen first and
+// Follow the statements only: remove every expense and income entry that was
+// typed in, and let the uploaded statements be the record (every bank deposit
+// is income, except own transfers, refunds, roommates and friends). Shows what will happen first and
 // downloads a backup before anything is removed.
 
 const niceDate = iso => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
@@ -17,8 +18,10 @@ export default function StatementsOnly({ fmt, onChanged }) {
   if (!info) return <div className="card" style={{ marginBottom: 12, fontSize: 13, color: err ? "#dc2626" : "var(--muted2)" }}>{err || "Checking your expenses..."}</div>;
 
   async function switchOn() {
-    const n = info.typed_in;
-    if (!window.confirm(`Remove ${n} typed-in expense${n === 1 ? "" : "s"} (${fmt(Number(info.typed_in_total))}) and follow your statements?\n\n` +
+    const n = info.typed_in, k = info.income_typed_in || 0;
+    if (!window.confirm(`Remove ${n} typed-in expense${n === 1 ? "" : "s"} (${fmt(Number(info.typed_in_total))})` +
+                        (k ? ` and ${k} typed-in income entr${k === 1 ? "y" : "ies"} (${fmt(Number(info.income_typed_in_total))})` : "") +
+                        ` and follow your statements?\n\n` +
                         `A backup downloads first. Removing them can't be undone in the app.`)) return;
     setErr("");
     try {
@@ -57,11 +60,15 @@ export default function StatementsOnly({ fmt, onChanged }) {
           <div style={{ fontSize: 13, color: "var(--muted2)" }}>
             On{info.since ? ` since ${niceDate(info.since.slice(0, 10))}` : ""}. Expenses come from your uploaded statements. What you or Aurora add is
             temporary until the statement with it is uploaded, unless you tick "Not on a statement" (cash, abroad).
+            Every bank deposit counts as income, except your own transfers, refunds, roommates and friends
+            (add a "Money from a friend" rule under Accounts → Rules).
           </div>
           {done && (
             <div style={{ fontSize: 13, marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "var(--accent-bg)" }}>
               Removed {done.removed} typed-in expense{done.removed === 1 ? "" : "s"} ({fmt(Number(done.removed_total))})
               {done.from_statements ? `, and ${done.from_statements} statement row${done.from_statements === 1 ? "" : "s"} (${fmt(Number(done.from_statements_total))}) took their place` : ""}.
+              {done.income_removed ? ` Removed ${done.income_removed} typed-in income entr${done.income_removed === 1 ? "y" : "ies"}.` : ""}
+              {done.deposits_to_income ? ` ${done.deposits_to_income} deposit${done.deposits_to_income === 1 ? "" : "s"} (${fmt(Number(done.deposits_to_income_total))}) now count as income.` : ""}
             </div>
           )}
           {info.pending > 0 && row("Temporary now", info.pending, "Waiting for their statement")}
@@ -81,6 +88,10 @@ export default function StatementsOnly({ fmt, onChanged }) {
                info.from_statements ? `${fmt(Number(info.from_statements_total))}: rows skipped as "Already recorded" become the expense, with your category` : "None")}
           {row("Not on any uploaded statement", info.not_on_a_statement,
                info.not_on_a_statement ? "Cash, abroad, other banks, or months not uploaded yet: these are gone" : "None")}
+          {row("Typed-in income removed", info.income_typed_in || 0,
+               info.income_typed_in ? fmt(Number(info.income_typed_in_total)) : "None")}
+          {row("Bank deposits counted as income", info.deposits_to_income || 0,
+               info.deposits_to_income ? `${fmt(Number(info.deposits_to_income_total))}: pay and e-transfers. Not own transfers, refunds, roommates or friends (set a "Money from a friend" rule first)` : "None")}
           <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 8 }}>
             After this, anything you or Aurora add counts right away as temporary, and the statement replaces it when it's uploaded.
           </div>

@@ -360,6 +360,8 @@ export const accountsAPI = {
   })),
   recurring: async () => handleResponse(await authFetch(`${BASE_URL}/statements/recurring/`, { headers: getHeaders(true) })),
   summary: async () => handleResponse(await authFetch(`${BASE_URL}/statements/summary/`, { headers: getHeaders(true) })),
+  breakdown: async (month) => handleResponse(await authFetch(
+    `${BASE_URL}/statements/breakdown/${month ? `?month=${encodeURIComponent(month)}` : ""}`, { headers: getHeaders(true) })),
   rules: async () => handleResponse(await authFetch(`${BASE_URL}/statements/rules/`, { headers: getHeaders(true) })),
   addRule: async (rule) => handleResponse(await authFetch(`${BASE_URL}/statements/rules/`, {
     method: "POST", headers: getHeaders(true), body: JSON.stringify(rule),

@@ -952,6 +952,7 @@ function CardsTab({ accounts, debts, fmt, onChanged }) {
 const RULE_TYPES = [
   { id: "shared",   label: "Pays their share of my bills (not income)" },
   { id: "bill",     label: "A shared bill I pay in full (rent, utilities)" },
+  { id: "friend",   label: "Money from a friend (not income)" },
   { id: "transfer", label: "My own account (not spending or income)" },
   { id: "spending", label: "Real spending / income" },
   { id: "",         label: "Just rename / recategorise" },

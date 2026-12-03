@@ -377,6 +377,9 @@ export default function ImportStatementModal({ onClose, onImported, formatAmount
                           {r.kind === "expense" && r.not_expense && (
                             <span title="Interest or a fee — not counted as an expense (tick it to keep it)"><Badge color="#64748b">Interest / fee</Badge></span>
                           )}
+                          {r.kind === "income" && r.not_income === "friend" && (
+                            <span title="A friend (your rule): not income. Tick it to keep it as income"><Badge color="#64748b">From a friend</Badge></span>
+                          )}
                           {r.kind === "income" && r.not_income === "other" && (
                             <span title="Not pay, a government benefit or an ATM deposit — tick it if it is income"><Badge color="#64748b">Not income</Badge></span>
                           )}

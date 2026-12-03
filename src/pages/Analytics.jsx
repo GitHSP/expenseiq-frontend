@@ -8,6 +8,7 @@ import { isSameMonth }         from "../utils/helpers";
 import Icon, { CategoryIcon } from "../components/Icon";
 import YourPlan from "../components/YourPlan";
 import MonthRecap from "../components/MonthRecap";
+import StatementBreakdown from "../components/StatementBreakdown";
 import Insights from "../components/Insights";
 
 const TOOLTIP_STYLE = {
@@ -139,6 +140,9 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
           </div>
         );
       })()}
+
+      {/* ── One month from the statements, every account ── */}
+      <StatementBreakdown fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />
 
       {/* ── Charts ── */}
       <div className="charts-grid">
