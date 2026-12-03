@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { CATEGORIES }          from "../constants/categories";
 import Icon, { IconLabel } from "./Icon";
 import AmountField, { startingEntry, toStored } from "./AmountField";
+import { expensesAPI } from "../utils/api";
 
 // Today in local time (toISOString would give tomorrow's date late in the evening).
 const today = () => {
@@ -55,6 +56,13 @@ export default function AddExpenseModal({ editingExpense, onSave, onClose, expen
   const [moreOpen, setMoreOpen] = useState(false);
   const recent = useMemo(() => recentPlaces(expenses), [expenses]);
   const [entry, setEntry] = useState(() => startingEntry("", currency, getRate));
+  // Following statements: what's typed in is temporary until the statement
+  // arrives, unless it'll never be on one (cash, spending abroad).
+  const [statementsOnly, setStatementsOnly] = useState(false);
+  const [notOnStatement, setNotOnStatement] = useState(false);
+  useEffect(() => { expensesAPI.isStatementsOnly().then(setStatementsOnly); }, []);
+  useEffect(() => { setNotOnStatement(false); }, [editingExpense]);
+  const askNotOnStatement = editingExpense ? !!editingExpense.pending : statementsOnly;
 
   useEffect(() => {
     setEntry(startingEntry(editingExpense ? editingExpense.amount : "", currency, getRate, editingExpense));
@@ -211,11 +219,25 @@ export default function AddExpenseModal({ editingExpense, onSave, onClose, expen
         </div>
         </>}
 
+        {askNotOnStatement && (
+          <label style={{ display:"flex", gap:10, alignItems:"flex-start", margin:"0 0 14px", cursor:"pointer", fontSize:13 }}>
+            <input type="checkbox" checked={notOnStatement} onChange={e => setNotOnStatement(e.target.checked)}
+              style={{ marginTop:2, width:16, height:16, flexShrink:0 }} />
+            <span>
+              <span style={{ fontWeight:600 }}>Not on a statement</span>
+              <span style={{ display:"block", fontSize:12, color:"var(--muted2)" }}>
+                Cash, spending abroad, or an account you don't upload. Otherwise it's temporary until the statement with it is uploaded.
+              </span>
+            </span>
+          </label>
+        )}
+
         {/* Buttons */}
         <div className="modal-footer">
           <button
             className="btn-primary"
-            onClick={() => onSave({ ...form, ...toStored(entry, form.notes, getRate) })}
+            onClick={() => onSave({ ...form, ...toStored(entry, form.notes, getRate),
+                                    ...(askNotOnStatement ? { pending: !notOnStatement } : {}) })}
             style={{ flex:1 }}
           >
             {editingExpense ? "Update Expense" : "Add Expense"}

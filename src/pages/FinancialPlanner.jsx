@@ -106,6 +106,7 @@ export default function FinancialPlanner({
     finally { setMoving(false); }
   }
   const [planMonth,    setPlanMonth]    = useState("this");
+  const [payFilter,    setPayFilter]    = useState("all");       // all | bills | debts
   // Card balances from statements, for the trend on each card and in total.
   const [cardHistory,  setCardHistory]  = useState({ cards: {}, total: [] });
   useEffect(() => {
@@ -216,17 +217,18 @@ export default function FinancialPlanner({
 
   async function handleGenerateChecklist() {
     if (!window.confirm(
-      "Refresh this month's checklist?\n\n" +
+      "Refresh this month's payments?\n\n" +
       "This will:\n" +
-      "• Add any missing recurring payments and debt payments\n" +
-      "• Update unticked items to match your Recurring and Debts tabs\n" +
-      "• Put all left-over money on your #1 priority debt\n\n" +
-      "Ticked items and items you added by hand are kept."
+      "• Add any missing recurring and card/loan payments\n" +
+      "• Update unpaid ones to match Payments → Set up and your Debts\n" +
+      "• Set the card payments by your plan (Analytics: Debt-free or Card usage)\n\n" +
+      "Paid ones and one-offs you added are kept."
     )) return;
     try {
       const result = await generateChecklist();
       showMsg(result.message);
-      setActiveTab("checklist");
+      setActiveTab("payments");
+      setPlanMonth("this");
     } catch (err) {
       showMsg(err.message || "Failed to generate checklist");
     }
@@ -248,12 +250,13 @@ export default function FinancialPlanner({
       return;
     }
 
-    // Ticking ON — show confirm modal
-    setConfirmItem(item);
+    // A card or loan payment asks how much was paid; a bill is just paid.
+    if (["debt_min", "debt_extra"].includes(item.category)) { setConfirmItem(item); return; }
+    await handleConfirm({ paid: null, item });
   }
 
-  async function handleConfirm({ addAsExpense, expenseCategory, paid }) {
-    const item = confirmItem;
+  // Paid: no expense is added here; the statement upload brings it in.
+  async function handleConfirm({ paid, item = confirmItem }) {
     setConfirmItem(null);
 
     try {
@@ -261,22 +264,12 @@ export default function FinancialPlanner({
       const paidCad = paid ? money.toCAD(paid) : null;
       const result = await toggleChecklistItem(item.id, paidCad);
 
-      if (addAsExpense && (paidCad || item.amount) && onAddExpense) {
-        await onAddExpense({
-          title:    stripEmoji(item.label),
-          amount:   paidCad || parseFloat(item.amount),
-          category: expenseCategory,
-          date:     new Date().toISOString().split("T")[0],
-          tags:     "planner,checklist",
-          notes:    `From monthly checklist — ${item.category}`,
-        });
-        showMsg("Marked complete + added as expense!");
-      } else if (result?.debt_updated) {
+      if (result?.debt_updated) {
         showMsg(`Balance updated! New: ${fmt(result.debt_updated.current_balance, { original_currency: result.debt_updated.original_currency, original_amount: result.debt_updated.original_current_balance })}`);
       } else if (result?.fund_updated) {
         showMsg(`Emergency fund: ${fmt(result.fund_updated.current_balance)}`);
       } else {
-        showMsg("Marked complete!");
+        showMsg("Marked paid");
       }
     } catch (err) {
       showMsg(err.message || "Failed to update");
@@ -411,7 +404,7 @@ export default function FinancialPlanner({
           { label:"Emergency Fund",   value:fmt(emergencyFund ? emergencyFund.current_balance : 0),
             sub:emergencyFund?`${emergencyFund.progress_percent}% of ${fmt(emergencyFund.target_amount)}`:"Not set up",
             tone:emergencyFund?.is_funded?"#10b981":undefined },
-          { label:"Checklist",        value:`${completedItems}/${checklist.length}`, sub:"items completed this month",
+          { label:"Payments",         value:`${completedItems}/${checklist.length}`, sub:"paid this month",
             tone:completedItems===checklist.length&&checklist.length>0?"#10b981":undefined },
         ].map(card => (
           <div key={card.label} className="card" style={{ margin:0, padding:"16px 18px", minWidth:0 }}>
@@ -431,8 +424,7 @@ export default function FinancialPlanner({
       }}>
         {[
           { id:"debts",     label:"Debts",     icon:"credit-card" },
-          { id:"recurring", label:"Recurring", icon:"refresh"     },
-          { id:"checklist", label:"Checklist", icon:"list-checks" },
+          { id:"payments",  label:"Payments",  icon:"list-checks" },
           { id:"cashflow",  label:"Cash flow", icon:"calendar"    },
           { id:"limits",    label:"Limits",    icon:"target"      },
           { id:"fund",      label:"Savings",   icon:"shield"      },
@@ -479,7 +471,7 @@ export default function FinancialPlanner({
                   onClick={handleGenerateChecklist}
                   style={{ background:"var(--pos-bg)", color:C.green, border:"1px solid var(--pos-border)", padding:"9px 16px", borderRadius:8, fontWeight:600, fontSize:13, cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap", display:"inline-flex", alignItems:"center", gap:6 }}
                 >
-                  <Icon name="refresh" size={14} /> Refresh Checklist
+                  <Icon name="refresh" size={14} /> Refresh payments
                 </button>
               )}
               <button className="btn-primary" onClick={openAddDebt} style={{ padding:"9px 20px", fontSize:13 }}>
@@ -673,9 +665,9 @@ export default function FinancialPlanner({
           currency={currency} getRate={getRate} />
       )}
 
-      {activeTab === "checklist" && (
+      {activeTab === "payments" && (
         <div style={{ display:"inline-flex", gap:4, marginBottom:14, background:"var(--bg)", border:"1px solid var(--border)", borderRadius:8, padding:3 }}>
-          {[["this", "This month"], ["next", "Next month"]].map(([id, label]) => (
+          {[["this", "This month"], ["next", "Next month"], ["setup", "Set up"]].map(([id, label]) => (
             <button key={id} onClick={() => setPlanMonth(id)} style={{
               background: planMonth === id ? C.blue : "transparent", color: planMonth === id ? "var(--accent-ink)" : C.muted,
               border:"none", borderRadius:6, padding:"6px 12px", fontWeight:600, fontSize:12, cursor:"pointer", fontFamily:"inherit",
@@ -684,11 +676,11 @@ export default function FinancialPlanner({
         </div>
       )}
 
-      {activeTab === "checklist" && planMonth === "next" && (
+      {activeTab === "payments" && planMonth === "next" && (
         <NextMonthPlan fmt={fmt} recurring={recurring} debts={debts} labels={CATEGORY_LABELS} icons={CATEGORY_ICONS} />
       )}
 
-      {activeTab === "checklist" && planMonth === "this" && (
+      {activeTab === "payments" && planMonth === "this" && (
         <>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16, flexWrap:"wrap", gap:10 }}>
             <div>
@@ -700,7 +692,7 @@ export default function FinancialPlanner({
                 }
               </div>
               <div style={{ fontSize:12, color:"var(--muted)", marginTop:2, display:"flex", alignItems:"center", gap:5 }}>
-                {completedItems}/{checklist.length} items complete
+                {completedItems}/{checklist.length} paid
                 {checklist.length > 0 && completedItems === checklist.length && <Icon name="party" size={13} color="#059669" />}
               </div>
             </div>
@@ -709,7 +701,7 @@ export default function FinancialPlanner({
                 <Icon name="refresh" size={12} /> Force Rollover
               </button>
               <button className="btn-primary" onClick={() => setShowItemForm(p => !p)} style={{ padding:"9px 18px", fontSize:13 }}>
-                + Add Item
+                + One-off payment
               </button>
             </div>
           </div>
@@ -717,9 +709,9 @@ export default function FinancialPlanner({
           {/* Add item form */}
           {showItemForm && (
             <div className="card" style={{ marginBottom:16, border:`1.5px solid ${C.blue}` }}>
-              <div className="card-title" style={{ marginBottom:4 }}>New Checklist Item</div>
+              <div className="card-title" style={{ marginBottom:4 }}>New one-off payment</div>
               <div style={{ fontSize:12, color:C.muted, marginBottom:14 }}>
-                One-off for this month only. For payments that repeat every month, use the Recurring tab.
+                For this month only. For payments that repeat every month, use Set up.
               </div>
               <div className="form-grid-2">
                 <div className="form-group">
@@ -769,9 +761,9 @@ export default function FinancialPlanner({
           {checklist.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon"><Icon name="list-checks" size={40} strokeWidth={1.5} /></div>
-              <div style={{ fontWeight:600, color:"var(--faint)", fontSize:15, marginBottom:6 }}>No checklist items yet</div>
+              <div style={{ fontWeight:600, color:"var(--faint)", fontSize:15, marginBottom:6 }}>No payments yet</div>
               <div style={{ fontSize:13, color:"var(--faint)" }}>
-                Add your monthly payments in the Recurring tab — they'll appear here automatically
+                Add what you pay every month under Set up, and your cards and loans under Debts. They'll show here.
               </div>
             </div>
           ) : (
@@ -787,40 +779,33 @@ export default function FinancialPlanner({
                 </div>
               </div>
 
+              {/* Show: all / bills / cards & loans */}
+              <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center", padding:"10px 18px", borderBottom:`1px solid ${C.border}` }}>
+                {[["all", "All"], ["bills", "Bills"], ["debts", "Cards & loans"]].map(([id, label]) => (
+                  <button key={id} onClick={() => setPayFilter(id)} aria-pressed={payFilter === id} style={{
+                    fontSize:12, fontWeight:600, padding:"5px 12px", borderRadius:20, cursor:"pointer", fontFamily:"inherit",
+                    background: payFilter === id ? "var(--accent-bg)" : "transparent", color: payFilter === id ? "var(--accent-text)" : C.text,
+                    border:`1px solid ${payFilter === id ? "var(--accent)" : C.border}` }}>{label}</button>
+                ))}
+              </div>
+
               {/* Groups sorted by due day */}
               {(() => {
                 const today    = new Date().getDate();
-                const sorted   = [...checklist].sort((a, b) => (a.due_day||99) - (b.due_day||99));
-                const overdue  = sorted.filter(i => i.due_day && i.due_day < today  && !i.is_completed);
-                const dueToday = sorted.filter(i => i.due_day && i.due_day === today && !i.is_completed);
-                const upcoming = sorted.filter(i => i.due_day && i.due_day > today  && !i.is_completed);
-                const noDate   = sorted.filter(i => !i.due_day && !i.is_completed);
-                const completed= sorted.filter(i => i.is_completed);
-
-                const groups = [
-                  { label:"Overdue",     icon:"alert",        items:overdue,   color:"var(--neg-bg)", borderColor:"var(--neg-border)", textColor:"#e11d48" },
-                  { label:"Due Today",   icon:"bell",         items:dueToday,  color:"var(--warn-bg)", borderColor:"var(--warn-border)", textColor:"#d97706" },
-                  { label:"Upcoming",    icon:"calendar",     items:upcoming,  color:"var(--card)", borderColor:C.border,  textColor:C.muted   },
-                  { label:"No Due Date", icon:"clipboard",    items:noDate,    color:"var(--card)", borderColor:C.border,  textColor:C.muted   },
-                  { label:"Completed",   icon:"check-circle", items:completed, color:"var(--pos-bg)", borderColor:"var(--pos-border)", textColor:"#059669" },
-                ].filter(g => g.items.length > 0);
+                const isDebt   = i => i.category === "debt_min" || i.category === "debt_extra";
+                const shown    = checklist.filter(i => payFilter === "all" || (payFilter === "debts" ? isDebt(i) : !isDebt(i)));
+                // One list by due date: red until it's paid, then green.
+                const sorted   = [...shown].sort((a, b) => (a.due_day||99) - (b.due_day||99));
+                if (!sorted.length) return <div style={{ padding:"18px", fontSize:13, color:C.muted }}>Nothing to pay here.</div>;
+                const groups = [{ label:"all", items:sorted }];
 
                 return groups.map(group => (
                   <div key={group.label}>
-                    <div style={{ padding:"8px 18px", background:group.color, fontSize:11, fontWeight:700, color:group.textColor, textTransform:"uppercase", letterSpacing:"0.5px", borderBottom:`1px solid ${group.borderColor}`, borderTop:`1px solid ${group.borderColor}`, display:"flex", alignItems:"center", gap:6 }}>
-                      <Icon name={group.icon} size={12} />
-                      {group.label} ({group.items.length})
-                    </div>
                     {group.items.map((item, idx) => (
-                      <div key={item.id} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 18px", borderBottom:idx<group.items.length-1?`1px solid var(--subtle2)`:"none", background:item.is_completed?"var(--pos-bg)":"var(--card)", transition:"background 0.15s" }}>
-                        {/* Checkbox */}
-                        <div
-                          onClick={() => handleToggle(item.id)}
-                          style={{ width:24, height:24, borderRadius:6, border:`2px solid ${item.is_completed?C.green:"var(--faint)"}`, background:item.is_completed?C.green:"var(--card)", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", flexShrink:0, transition:"all 0.15s" }}
-                        >
-                          {item.is_completed && <Icon name="check" size={14} strokeWidth={3} color="#fff" />}
-                        </div>
-
+                      <div key={item.id} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 18px",
+                        borderBottom:idx<group.items.length-1?`1px solid ${item.is_completed?"var(--pos-border)":"var(--neg-border)"}`:"none",
+                        borderLeft:`4px solid ${item.is_completed?"#059669":"#e11d48"}`,
+                        background:item.is_completed?"var(--pos-bg)":"var(--neg-bg)", transition:"background 0.15s" }}>
                         {/* Label */}
                         <div style={{ flex:1, minWidth:0 }}>
                           <div style={{ fontWeight:600, fontSize:13, color:item.is_completed?C.muted:C.text, textDecoration:item.is_completed?"line-through":"none", letterSpacing:"-0.1px", display:"flex", alignItems:"center", gap:5 }}>
@@ -853,10 +838,19 @@ export default function FinancialPlanner({
                           </div>
                         )}
 
-                        {/* Delete */}
-                        <button onClick={() => handleDeleteItem(item.id)} style={{ background:"transparent", border:"none", color:"var(--faint)", cursor:"pointer", fontSize:14, padding:"2px 6px", borderRadius:4, flexShrink:0, display:"inline-flex" }} aria-label="Delete item">
-                          <Icon name="x" size={15} />
+                        {/* Paid / undo */}
+                        <button onClick={() => handleToggle(item.id)}
+                          className={item.is_completed ? "btn-secondary" : "btn-primary"}
+                          style={{ padding:"6px 12px", fontSize:12, flexShrink:0, display:"inline-flex", alignItems:"center", gap:4 }}>
+                          {item.is_completed ? "Undo" : <><Icon name="check" size={13} strokeWidth={2.5} /> Paid</>}
                         </button>
+
+                        {/* Delete: only one-offs added by hand; the rest come from Set up and your debts */}
+                        {!item.recurring_item && !item.linked_debt && item.category !== "savings" && (
+                          <button onClick={() => handleDeleteItem(item.id)} style={{ background:"transparent", border:"none", color:"var(--faint)", cursor:"pointer", fontSize:14, padding:"2px 6px", borderRadius:4, flexShrink:0, display:"inline-flex" }} aria-label="Delete item">
+                            <Icon name="x" size={15} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -870,7 +864,7 @@ export default function FinancialPlanner({
       {/* ════════════════════════════════════
           TAB — RECURRING PAYMENTS
       ════════════════════════════════════ */}
-      {activeTab === "recurring" && (
+      {activeTab === "payments" && planMonth === "setup" && (
         <RecurringTab
           recurring={recurring}
           debts={debts}

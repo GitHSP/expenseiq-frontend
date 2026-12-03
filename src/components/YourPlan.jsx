@@ -45,6 +45,8 @@ const EXTRA = "#059669";
 // "What do you want to see?" and the parts of the page each choice shows.
 const FOCUSES = { all: "Everything", free: "Debt-free", usage: "Card usage", amount: "Pay down an amount" };
 const FOCUS_PARTS = { free: ["money", "answer", "debts"], usage: ["money"], amount: ["money", "debts"] };
+// Picking one of these also sets how the Planner pays the cards (saved to the account).
+const STRATEGY_OF = { free: "avalanche", usage: "usage" };
 const addMonthsIso = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 
 export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1 : null), currency = "CAD" }) {
@@ -63,6 +65,16 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const [debtIds, setDebtIds] = useState(() => load("glacier_plan_debts") || "");   // "" = all
   // What to show: everything, or just one answer (remembered on this device).
   const [focus, setFocus] = useState(() => load("glacier_plan_focus") || "all");
+  // How the Planner pays the cards (on the account, not this device).
+  const [strategy, setStrategy] = useState(null);
+  const [strategyErr, setStrategyErr] = useState("");
+  useEffect(() => { financialPlannerAPI.getUsagePlan().then(d => setStrategy(d.strategy || "avalanche")).catch(() => {}); }, []);
+  async function chooseStrategy(mode) {
+    if (mode === strategy) return;
+    setStrategyErr("");
+    try { const d = await financialPlannerAPI.saveCardPlan({ strategy: mode }); setStrategy(d.strategy); }
+    catch (e) { setStrategyErr(e.message || "Couldn't change it."); }
+  }
   const [usageTarget, setUsageTarget] = useState(() => parseInt(load("glacier_plan_usage"), 10) || 30);
   const [payDownCad, setPayDownCad] = useState(() => load("glacier_plan_paydown") || "");
   const [payDownText, setPayDownText] = useState("");
@@ -163,12 +175,19 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             <div style={{ ...eyebrow, marginBottom: 8 }}>What do you want to see?</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {Object.entries(FOCUSES).map(([id, label]) => (
-                <button key={id} onClick={() => { setFocus(id); save("glacier_plan_focus", id); }} aria-pressed={focus === id}
+                <button key={id} onClick={() => { setFocus(id); save("glacier_plan_focus", id); if (STRATEGY_OF[id]) chooseStrategy(STRATEGY_OF[id]); }} aria-pressed={focus === id}
                   style={{ ...tapStyle, minHeight: 38, borderRadius: 20, padding: "0 14px", fontSize: 13, fontWeight: 600,
                            background: focus === id ? "var(--accent-bg)" : "transparent", color: focus === id ? "var(--accent-text)" : "var(--text)",
                            border: `1px solid ${focus === id ? "var(--accent)" : "var(--border)"}` }}>{label}</button>
               ))}
             </div>
+            {strategy && (
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 8 }}>
+                Planner pays the cards by <b style={{ color: "var(--text)" }}>{strategy === "usage" ? "the card usage plan" : "avalanche (highest interest first)"}</b>.
+                {" "}Pick {strategy === "usage" ? "Debt-free" : "Card usage"} to switch.
+                {strategyErr && <span style={{ color: "#dc2626" }}> {strategyErr}</span>}
+              </div>
+            )}
             {focus === "usage" && (
               <div style={{ marginTop: 12, maxWidth: 220 }}>
                 <label style={labelStyle} htmlFor="plan-usage">Get card usage under (%)</label>

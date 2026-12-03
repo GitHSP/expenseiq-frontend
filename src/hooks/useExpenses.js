@@ -51,6 +51,8 @@ export function useExpenses(userId) {
                     ? formData.tags.split(",").map(t => t.trim()).filter(Boolean)
                     : formData.tags || [],
         notes:    formData.notes || "",
+        // Following statements: temporary unless it's never on one (cash, abroad).
+        ...(formData.pending !== undefined ? { pending: formData.pending } : {}),
       });
       setExpenses(prev => [newExpense, ...prev]);
     } catch (err) {
@@ -71,6 +73,7 @@ export function useExpenses(userId) {
                     ? formData.tags.split(",").map(t => t.trim()).filter(Boolean)
                     : formData.tags || [],
         notes:    formData.notes || "",
+        ...(formData.pending !== undefined ? { pending: formData.pending } : {}),
       });
       setExpenses(prev => prev.map(e => e.id === id ? updated : e));
     } catch (err) {

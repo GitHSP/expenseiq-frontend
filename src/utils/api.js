@@ -169,7 +169,24 @@ export const twoFactorAPI = {
 // ─────────────────────────────────────────────
 // EXPENSES
 // ─────────────────────────────────────────────
+// Whether the user follows statements only (expenses typed in are temporary).
+// Asked once per sign-in (kept with the token, so another account asks again).
+let statementsOnlyOn = { token: null, on: null };
+const rememberStatementsOnly = d => { statementsOnlyOn = { token: localStorage.getItem("access_token"), on: Promise.resolve(!!d.on) }; return d; };
+
 export const expensesAPI = {
+  statementsOnly: async () => rememberStatementsOnly(await handleResponse(await authFetch(`${BASE_URL}/expenses/statements-only/`, {
+    headers: getHeaders(true),
+  }))),
+  isStatementsOnly: () => {
+    if (!statementsOnlyOn.on || statementsOnlyOn.token !== localStorage.getItem("access_token"))
+      statementsOnlyOn = { token: localStorage.getItem("access_token"),
+                           on: expensesAPI.statementsOnly().then(d => !!d.on).catch(() => { statementsOnlyOn = { token: null, on: null }; return false; }) };
+    return statementsOnlyOn.on;
+  },
+  setStatementsOnly: async (on) => rememberStatementsOnly(await handleResponse(await authFetch(`${BASE_URL}/expenses/statements-only/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify({ on }),
+  }))),
   bulkDelete: async (ids, label) => {
     const res = await authFetch(`${BASE_URL}/expenses/bulk-delete/`, {
       method: "POST", headers: getHeaders(true),
@@ -557,6 +574,10 @@ export const financialPlannerAPI = {
   getUsagePlan: async () => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, { headers: getHeaders(true) })),
   saveUsagePlan: async (targets) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify({ targets }),
+  })),
+  // {strategy: "avalanche" | "usage"} and/or {step_down: {start, step, months}}
+  saveCardPlan: async (body) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
+    method: "PUT", headers: getHeaders(true), body: JSON.stringify(body),
   })),
   getDebtHistory: async () => {
     const res = await authFetch(`${FP_URL}/debts/history/`, { method: "GET", headers: getHeaders(true) });

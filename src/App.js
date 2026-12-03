@@ -428,6 +428,7 @@ async function handleLogout() {
             formatAmount={formatAmount}
             onImport={() => setShowImport(true)}
             onCategoriesChanged={rows => { applyCategories(rows); reloadExpenses({ silent: true }); }}
+            onReload={() => { reloadExpenses({ silent: true }); setAccountsKey(k => k + 1); }}
             onBulkDelete={async (ids, label) => {
               try {
                 const { deleted } = await bulkDeleteExpenses(ids, label);
@@ -589,7 +590,7 @@ async function handleLogout() {
         <ImportStatementModal
           formatAmount={formatAmount}
           onClose={() => setShowImport(false)}
-          onImported={({ imported_expenses, imported_income, ticked_checklist, statements_saved, resync, debts_updated }) => {
+          onImported={({ imported_expenses, imported_income, ticked_checklist, statements_saved, resync, debts_updated, replaced_temporary }) => {
             setShowImport(false);
             setAccountsKey(k => k + 1);
             reloadExpenses({ silent: true });
@@ -598,6 +599,7 @@ async function handleLogout() {
             if (ticked_checklist || statements_saved || debts_updated?.length) reloadPlanner({ silent: true });
             showToast(
               `Imported ${imported_expenses} expense${imported_expenses === 1 ? "" : "s"} and ${imported_income} income` +
+              (replaced_temporary ? ` · ${replaced_temporary} temporary expense${replaced_temporary === 1 ? "" : "s"} replaced by the statement` : "") +
               (ticked_checklist ? ` · ticked ${ticked_checklist} in Planner` : "") +
               (statements_saved ? ` · ${statements_saved} statement${statements_saved === 1 ? "" : "s"} saved to Accounts` : "") +
               (resync?.statements ? ` · ${resync.statements} re-read (${resync.rows_added} rows added, ${resync.rows_removed} removed` +

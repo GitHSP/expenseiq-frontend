@@ -3,14 +3,16 @@ import { CATEGORIES } from "../constants/categories";
 import CategoryManager from "../components/CategoryManager";
 import { isSameMonth } from "../utils/helpers";
 import Icon from "../components/Icon";
+import StatementsOnly from "../components/StatementsOnly";
 
 const MONTHS = [
   "January","February","March","April","May","June",
   "July","August","September","October","November","December"
 ];
 
-export default function Expenses({ expenses, onEdit, onDelete, formatAmount, onImport, onBulkDelete, onCategoriesChanged }) {
+export default function Expenses({ expenses, onEdit, onDelete, formatAmount, onImport, onBulkDelete, onCategoriesChanged, onReload }) {
   const [managing, setManaging] = useState(false);
+  const [statementsOpen, setStatementsOpen] = useState(false);
   const [filterCat,   setFilterCat]   = useState("All");
   const [filterMonth, setFilterMonth] = useState("All");
   const [sortBy,      setSortBy]      = useState("date");
@@ -97,10 +99,14 @@ export default function Expenses({ expenses, onEdit, onDelete, formatAmount, onI
               <Icon name="download" size={14} /> Import statement
             </button>
           )}
+          <button className="btn-secondary page-head-action" onClick={() => setStatementsOpen(o => !o)} aria-expanded={statementsOpen}>
+            <Icon name="receipt" size={14} /> Statements only
+          </button>
         </div>
       </div>
 
       {managing && <CategoryManager onChanged={onCategoriesChanged} />}
+      {statementsOpen && <StatementsOnly fmt={v => fmt(v)} onChanged={onReload} />}
 
       {/* ── Filters ── */}
       <div className="exp-filters">
@@ -188,7 +194,15 @@ export default function Expenses({ expenses, onEdit, onDelete, formatAmount, onI
                     >
                       <td style={{ ...tdStyle, color:"var(--muted)", fontSize:12, fontWeight:500 }}>{exp.date}</td>
                       <td style={{ ...tdStyle, maxWidth:200 }}>
-                        <div style={{ fontWeight:600, overflow:"hidden", textOverflow:"ellipsis" }}>{exp.title}</div>
+                        <div style={{ fontWeight:600, overflow:"hidden", textOverflow:"ellipsis" }}>
+                          {exp.title}
+                          {exp.pending && (
+                            <span title="Typed in: the statement with this charge will replace it"
+                              style={{ marginLeft:6, background:"var(--subtle)", color:"var(--muted2)", border:"1px solid var(--border)", padding:"1px 6px", borderRadius:4, fontSize:10, fontWeight:700 }}>
+                              Temporary
+                            </span>
+                          )}
+                        </div>
                         {exp.notes && <div style={{ fontSize:11, color:"var(--faint2)", marginTop:2 }}>{exp.notes}</div>}
                       </td>
                       <td style={tdStyle}>

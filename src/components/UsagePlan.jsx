@@ -20,6 +20,8 @@ export default function UsagePlan({ fmt }) {
   const [draft, setDraft] = useState({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stepStart, setStepStart] = useState("90");      // "90%, then 5% less a month"
+  const [stepBy, setStepBy] = useState("5");
 
   useEffect(() => { financialPlannerAPI.getUsagePlan().then(setData).catch(() => setErr("Couldn't load your card usage plan.")); }, []);
   if (!data) return err ? <div className="card" style={{ marginBottom: 12, fontSize: 13, color: "#dc2626" }}>{err}</div> : null;
@@ -48,6 +50,22 @@ export default function UsagePlan({ fmt }) {
       {edit ? (
         <>
           <div style={{ fontSize: 12, color: "var(--muted2)", margin: "6px 0 10px" }}>The highest share of your card limits to use by the end of each month. Leave a month blank for no target.</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, marginBottom: 12 }}>
+            Start at
+            <input className="input" type="number" min="1" max="100" inputMode="numeric" value={stepStart} onChange={e => setStepStart(e.target.value)}
+              aria-label="This month's target %" style={{ width: 70 }} />
+            % and lower by
+            <input className="input" type="number" min="1" max="50" inputMode="numeric" value={stepBy} onChange={e => setStepBy(e.target.value)}
+              aria-label="How much lower each month %" style={{ width: 60 }} />
+            % a month
+            <button type="button" className="btn-secondary" style={{ padding: "6px 12px", fontSize: 13 }}
+              onClick={() => {
+                const s = parseInt(stepStart, 10), b = parseInt(stepBy, 10);
+                if (!(s >= 1 && s <= 100 && b >= 1 && b <= 50)) { setErr("Start between 1 and 100%, lower by 1 to 50%."); return; }
+                setErr("");
+                setDraft(Object.fromEntries(months.map((m, i) => [m, String(Math.max(s - b * i, Math.min(s, 30)))])));
+              }}>Fill in</button>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
             {months.map(m => (
               <div key={m}>
