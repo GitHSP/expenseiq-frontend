@@ -9,6 +9,12 @@ export default function ChecklistConfirmModal({
   // A card or loan payment: the planned amount, or what was really paid (extra on a card).
   const [paidOther, setPaidOther] = useState(false);
   const [otherText, setOtherText] = useState("");
+  // Lower the balance now, or leave it for the next statement (remembered on this device).
+  const [adjust, setAdjust] = useState(() => { try { return localStorage.getItem("glacier_paid_adjust") !== "no"; } catch { return true; } });
+  function chooseAdjust(on) {
+    setAdjust(on);
+    try { localStorage.setItem("glacier_paid_adjust", on ? "yes" : "no"); } catch {}
+  }
 
   if (!item) return null;
 
@@ -93,8 +99,20 @@ export default function ChecklistConfirmModal({
           </div>
         )}
 
-        {/* Debt balance reduction info */}
+        {/* Lower the balance now, or let the statement do it */}
         {isDebtPayment && debt && (
+          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 12, fontSize: 13, cursor: "pointer" }}>
+            <input type="checkbox" checked={!adjust} onChange={e => chooseAdjust(!e.target.checked)}
+              style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0 }} />
+            <span>
+              <strong>Don't change the balance</strong>
+              <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>Just mark it paid. The next statement upload updates {debt.name}'s balance.</span>
+            </span>
+          </label>
+        )}
+
+        {/* Debt balance reduction info */}
+        {isDebtPayment && debt && adjust && (
           <div style={{
             background:   "var(--neg-bg)",
             border:       "1px solid var(--neg-border)",
@@ -138,7 +156,7 @@ export default function ChecklistConfirmModal({
         <div style={{ display:"flex", gap:10 }}>
           <button
             disabled={other && !(typed > 0)}
-            onClick={() => onConfirm({ paid: other ? typed : null })}
+            onClick={() => onConfirm({ paid: other ? typed : null, adjust: !isDebtPayment || adjust })}
             style={{
               flex:         1,
               background:   "var(--accent)",

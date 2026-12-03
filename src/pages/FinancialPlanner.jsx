@@ -256,13 +256,13 @@ export default function FinancialPlanner({
   }
 
   // Paid: no expense is added here; the statement upload brings it in.
-  async function handleConfirm({ paid, item = confirmItem }) {
+  async function handleConfirm({ paid, adjust = true, item = confirmItem }) {
     setConfirmItem(null);
 
     try {
       // A different amount is typed in the app's currency; the server works in CAD.
       const paidCad = paid ? money.toCAD(paid) : null;
-      const result = await toggleChecklistItem(item.id, paidCad);
+      const result = await toggleChecklistItem(item.id, paidCad, adjust);
 
       if (result?.debt_updated) {
         showMsg(`Balance updated! New: ${fmt(result.debt_updated.current_balance, { original_currency: result.debt_updated.original_currency, original_amount: result.debt_updated.original_current_balance })}`);
@@ -706,6 +706,37 @@ export default function FinancialPlanner({
             </div>
           </div>
 
+          {/* Expected income, payments and what's left, like Next month */}
+          {checklist.length > 0 && (() => {
+            const amt = i => parseFloat(i.is_completed && i.paid_amount ? i.paid_amount : i.amount) || 0;
+            const income = checklist.filter(i => i.category === "income");
+            const pays = checklist.filter(i => i.category !== "income" && i.category !== "debt_extra");
+            const extras = checklist.filter(i => i.category === "debt_extra" && (parseFloat(i.amount) || 0) > 0);
+            const incomeTotal = income.reduce((t, i) => t + amt(i), 0);
+            const received = income.filter(i => i.is_completed).reduce((t, i) => t + amt(i), 0);
+            const payTotal = pays.reduce((t, i) => t + amt(i), 0);
+            const paid = pays.filter(i => i.is_completed).reduce((t, i) => t + amt(i), 0);
+            const left = incomeTotal - payTotal;
+            const extraTotal = extras.reduce((t, i) => t + amt(i), 0);
+            const stat = (label, value, color, sub) => (
+              <div style={{ flex:"1 1 130px" }}>
+                <div style={{ fontSize:11, fontWeight:600, color:"var(--muted)", textTransform:"uppercase", letterSpacing:"0.4px" }}>{label}</div>
+                <div style={{ fontSize:20, fontWeight:700, color, marginTop:3 }}>{value}</div>
+                {sub && <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{sub}</div>}
+              </div>
+            );
+            return (
+              <div className="card" style={{ marginBottom:12, display:"flex", flexWrap:"wrap", gap:20 }}>
+                {stat("Expected income", income.length ? fmt(incomeTotal) : "None added", "#059669",
+                      income.length ? `${fmt(received)} received so far` : "Add it in Set up")}
+                {stat("Payments", fmt(payTotal), C.text, `${fmt(paid)} paid · ${fmt(payTotal - paid)} to pay`)}
+                {income.length > 0 && stat(left < 0 ? "Short by" : "Left over", fmt(Math.abs(left)), left < 0 ? "#dc2626" : "#059669",
+                      left < 0 ? "payments are more than income"
+                        : extraTotal > 0 ? `${fmt(extraTotal)} of it goes to ${extras.map(i => i.linked_debt_name || stripEmoji(i.label).split(" — ")[0]).join(", ")} as extra` : null)}
+              </div>
+            );
+          })()}
+
           {/* Add item form */}
           {showItemForm && (
             <div className="card" style={{ marginBottom:16, border:`1.5px solid ${C.blue}` }}>
@@ -801,8 +832,23 @@ export default function FinancialPlanner({
                 const sorted   = [...shown].sort((a, b) => dayKey(a) - dayKey(b));
                 if (!sorted.length) return <div style={{ padding:"18px", fontSize:13, color:C.muted }}>Nothing to pay here.</div>;
                 const groups = [{ label:"all", items:sorted }];
+                // Totals for what's shown (money going out; income is in the summary above).
+                const outs = sorted.filter(i => i.category !== "income");
+                const amt = i => parseFloat(i.is_completed && i.paid_amount ? i.paid_amount : i.amount) || 0;
+                const total = outs.reduce((t, i) => t + amt(i), 0);
+                const paidTotal = outs.filter(i => i.is_completed).reduce((t, i) => t + amt(i), 0);
+                const footer = outs.length > 0 && (
+                  <div style={{ display:"flex", justifyContent:"space-between", gap:10, flexWrap:"wrap", padding:"12px 18px", borderTop:`1px solid ${C.border}`, background:"var(--subtle)" }}>
+                    <span style={{ fontSize:13, fontWeight:700, color:C.text }}>
+                      Total{payFilter === "bills" ? " bills" : payFilter === "debts" ? " cards & loans" : ""} · {outs.length} item{outs.length === 1 ? "" : "s"}
+                    </span>
+                    <span style={{ fontSize:13, color:C.muted }}>
+                      <strong style={{ color:"var(--pos-text)" }}>{fmt(paidTotal)} paid</strong> · <strong style={{ color:"#e11d48" }}>{fmt(total - paidTotal)} to pay</strong> · <strong style={{ color:C.text, fontSize:14 }}>{fmt(total)}</strong>
+                    </span>
+                  </div>
+                );
 
-                return groups.map(group => (
+                return <>{groups.map(group => (
                   <div key={group.label}>
                     {group.items.map((item, idx) => (
                       <div key={item.id} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 18px",
@@ -869,7 +915,7 @@ export default function FinancialPlanner({
                       </div>
                     ))}
                   </div>
-                ));
+                ))}{footer}</>;
               })()}
             </div>
           )}

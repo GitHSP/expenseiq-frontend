@@ -61,6 +61,13 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
             <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", whiteSpace: "nowrap" }}>{fmt(r.amount, r)}</div>
           </div>
         ))}
+        {plan.payments.length > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0 0", marginTop: 4,
+            borderTop: "1px solid var(--border)", fontSize: 14, fontWeight: 800, color: "var(--text)" }}>
+            <span>Total · {plan.payments.length} item{plan.payments.length === 1 ? "" : "s"}</span>
+            <span style={{ whiteSpace: "nowrap" }}>{fmt(plan.payments_total)}</span>
+          </div>
+        )}
       </div>
     </>
   );

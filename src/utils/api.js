@@ -701,10 +701,12 @@ export const financialPlannerAPI = {
     return handleResponse(res);
   },
   // amount (CAD): what was actually paid, when it isn't the planned amount.
-  toggleChecklist: async (id, amount) => {
+  // adjustBalance false: mark it paid but leave the debt's balance to the statement.
+  toggleChecklist: async (id, amount, adjustBalance = true) => {
+    const body = { ...(amount ? { amount } : {}), ...(adjustBalance === false ? { adjust_balance: false } : {}) };
     const res = await authFetch(`${FP_URL}/checklist/${id}/toggle/`, {
       method: "POST", headers: getHeaders(true),
-      ...(amount ? { body: JSON.stringify({ amount }) } : {}),
+      ...(Object.keys(body).length ? { body: JSON.stringify(body) } : {}),
     });
     return handleResponse(res);
   },

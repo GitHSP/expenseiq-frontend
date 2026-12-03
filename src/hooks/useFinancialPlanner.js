@@ -149,13 +149,13 @@ export function useFinancialPlanner(userId) {
     return newItem;
   }
 
-  async function toggleChecklistItem(id, amount) {
+  async function toggleChecklistItem(id, amount, adjustBalance = true) {
     // Tick it straight away; the server's answer (debt or fund updates) follows.
     const before = checklist.find(i => i.id === id);
     if (before) setChecklist(prev => prev.map(i => (i.id === id ? { ...i, is_completed: !i.is_completed } : i)));
     let response;
     try {
-      response = await financialPlannerAPI.toggleChecklist(id, amount);
+      response = await financialPlannerAPI.toggleChecklist(id, amount, adjustBalance);
     } catch (e) {
       if (before) setChecklist(prev => prev.map(i => (i.id === id ? before : i)));
       throw e;
