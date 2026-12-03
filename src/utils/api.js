@@ -575,6 +575,11 @@ export const financialPlannerAPI = {
   saveUsagePlan: async (targets) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify({ targets }),
   })),
+  getBeforePayday: async () => handleResponse(await authFetch(`${FP_URL}/before-payday/`, { headers: getHeaders(true) })),
+  getCredit: async () => handleResponse(await authFetch(`${FP_URL}/credit/`, { headers: getHeaders(true) })),
+  addCredit: async (body) => handleResponse(await authFetch(`${FP_URL}/credit/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify(body),
+  })),
   // {strategy: "avalanche" | "usage"} and/or {step_down: {start, step, months}}
   saveCardPlan: async (body) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify(body),

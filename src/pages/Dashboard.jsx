@@ -8,6 +8,8 @@ import FinancialTips       from "../components/FinancialTips";
 import ComingUp            from "../components/ComingUp";
 import TodayCard           from "../components/TodayCard";
 import AvailableBalance    from "../components/AvailableBalance";
+import CreditScoreCard     from "../components/CreditScoreCard";
+import BeforePayday        from "../components/BeforePayday";
 import Icon, { CategoryIcon } from "../components/Icon";
 import { CATEGORIES, MONTHS } from "../constants/categories";
 import { INCOME_CATEGORIES }  from "../hooks/useIncome";
@@ -360,6 +362,8 @@ export default function Dashboard({
 
       {isCurrent && onOpenDay && <TodayCard refreshKey={refreshKey} onOpen={onOpenDay} />}
       {isCurrent && <ComingUp fmt={fmt} refreshKey={refreshKey} onOpenAccounts={onOpenRules} onOpenPlanner={onOpenPlanner} />}
+      {isCurrent && <BeforePayday fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
+      {isCurrent && <CreditScoreCard refreshKey={refreshKey} />}
 
       {/* ── Shared bills: rent and bills paid in full, roommates paying back ── */}
       {(sharedTotal > 0 || billsTotal > 0) && (
