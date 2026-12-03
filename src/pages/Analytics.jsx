@@ -36,7 +36,7 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
   const currentMonth = now.getMonth();
   const currentYear  = now.getFullYear();
 
-  const [page,          setPage]          = useState("plan");
+  const [page,          setPage]          = useState("spending");
   const [selectedCat,   setSelectedCat]   = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
 
@@ -101,11 +101,11 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
     <>
       <div style={{ marginBottom:28 }}>
         <div className="page-title">Analytics</div>
-        <div className="page-sub">{page === "plan" ? "Where your debts are heading and what it takes" : page === "insights" ? "Cash flow, interest, subscriptions and trends" : page === "recap" ? "How a month went, planned against paid" : "Click on any chart to see the transactions"}</div>
+        <div className="page-sub">{page === "plan" ? "When your debts are done, and how the cards get paid" : page === "insights" ? "Cash flow, interest, subscriptions and trends" : "Where the money went. Tap a chart to see the transactions"}</div>
       </div>
 
       <div style={{ display:"inline-flex", gap:4, marginBottom:20, background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding:4 }}>
-        {[["plan", "Your plan"], ["insights", "Insights"], ["recap", "Recap"], ["spending", "Spending"]].map(([id, label]) => (
+        {[["spending", "Spending"], ["plan", "Debt plan"], ["insights", "Insights"]].map(([id, label]) => (
           <button key={id} onClick={() => setPage(id)} style={{
             background: page === id ? "var(--accent)" : "transparent", color: page === id ? "var(--accent-ink)" : "var(--muted)",
             border:"none", borderRadius:7, padding:"7px 16px", fontWeight:600, fontSize:13, cursor:"pointer", fontFamily:"inherit",
@@ -115,9 +115,31 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
 
       {page === "plan" && <YourPlan formatAmount={formatAmount} getRate={getRate} currency={currency} />}
       {page === "insights" && <Insights fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
-      {page === "recap" && <MonthRecap fmt={v => (formatAmount ? formatAmount(Math.round(parseFloat(v) || 0)) : `$${Math.round(parseFloat(v) || 0)}`).replace(/\.00$/, "")} />}
-
       {page === "spending" && <>
+      {/* ── This month against last month ── */}
+      {(() => {
+        const sum = list => list.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+        const lastM = currentMonth === 0 ? 11 : currentMonth - 1, lastY = currentMonth === 0 ? currentYear - 1 : currentYear;
+        const thisTotal = sum(thisMonthExp), lastTotal = sum(expenses.filter(e => isSameMonth(e.date, lastM, lastY)));
+        const biggest = [...catSpend].sort((a, b) => b.spent - a.spent)[0];
+        return (
+          <div className="card" style={{ marginBottom:16, display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:12 }}>
+            <div>
+              <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>{MONTHS[currentMonth]} so far</div>
+              <div style={{ fontSize:24, fontWeight:800 }}>{fmt(thisTotal)}</div>
+            </div>
+            <div>
+              <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>All of {MONTHS[lastM]}</div>
+              <div style={{ fontSize:24, fontWeight:800, color:"var(--muted)" }}>{fmt(lastTotal)}</div>
+            </div>
+            {biggest && <div>
+              <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>Most on</div>
+              <div style={{ fontSize:16, fontWeight:700, display:"flex", alignItems:"center", gap:6 }}><CategoryIcon cat={biggest} size={22} /> {biggest.name} · {fmt(biggest.spent)}</div>
+            </div>}
+          </div>
+        );
+      })()}
+
       {/* ── Charts ── */}
       <div className="charts-grid">
         {/* Pie */}
@@ -240,44 +262,9 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
         </div>
       )}
 
-      {/* ── Category bars ── */}
-      <div className="card">
-        <div className="card-title" style={{ marginBottom:16 }}>Top Spending Categories</div>
-        {(() => {
-          const sorted  = [...catSpend].sort((a,b) => b.spent-a.spent);
-          const maxSpent= sorted.length > 0 ? sorted[0].spent : 0;
-          return sorted.map(cat => (
-            <div key={cat.name} style={{ marginBottom:16, cursor:"pointer", padding:8, borderRadius:8, background:selectedCat===cat.name?"var(--accent-bg)":"transparent", border:selectedCat===cat.name?"1px solid var(--accent-border)":"1px solid transparent" }}
-              onClick={() => { setSelectedCat(prev => prev===cat.name?null:cat.name); setSelectedMonth(null); }}
-            >
-              <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:6 }}>
-                <span style={{ fontWeight:600, display:"inline-flex", alignItems:"center", gap:8 }}><CategoryIcon cat={cat} size={24} /> {cat.name}</span>
-                <span style={{ fontWeight:700, color:"var(--text)" }}>{fmt(cat.spent)}</span>
-              </div>
-              <div style={{ background:"var(--subtle2)", borderRadius:100, height:6, overflow:"hidden" }}>
-                <div style={{ height:"100%", borderRadius:100, background:cat.color, width:`${maxSpent>0?(cat.spent/maxSpent)*100:0}%`, transition:"width .6s" }} />
-              </div>
-            </div>
-          ));
-        })()}
-      </div>
-
-      {/* ── Summary stats ── */}
-      <div className="card">
-        <div className="card-title" style={{ marginBottom:16 }}>This Month Summary</div>
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(160px,1fr))", gap:12 }}>
-          {[
-            { label:"Total Spent",        value:fmt(thisMonthExp.reduce((s,e)=>s+(parseFloat(e.amount)||0),0)), color:"var(--text)" },
-            { label:"Avg per Transaction",value:thisMonthExp.length>0 ? fmt(thisMonthExp.reduce((s,e)=>s+(parseFloat(e.amount)||0),0)/thisMonthExp.length) : fmt(0), color:"var(--muted)" },
-            { label:"Largest Expense",    value:thisMonthExp.length>0 ? fmt(Math.max(...thisMonthExp.map(e=>parseFloat(e.amount)||0))) : fmt(0), color:"var(--text)" },
-            { label:"Transactions",       value:thisMonthExp.length, color:"var(--accent-text)" },
-          ].map(stat => (
-            <div key={stat.label} style={{ background:"var(--subtle)", borderRadius:10, padding:14, border:"1px solid var(--subtle2)" }}>
-              <div style={{ fontSize:10, color:"var(--faint2)", textTransform:"uppercase", letterSpacing:"0.5px", marginBottom:6, fontWeight:600 }}>{stat.label}</div>
-              <div style={{ fontWeight:800, fontSize:18, color:stat.color, letterSpacing:"-0.5px" }}>{stat.value}</div>
-            </div>
-          ))}
-        </div>
+      {/* ── How a month went: planned against paid ── */}
+      <div style={{ marginTop:16 }}>
+        <MonthRecap fmt={v => (formatAmount ? formatAmount(Math.round(parseFloat(v) || 0)) : `$${Math.round(parseFloat(v) || 0)}`).replace(/\.00$/, "")} />
       </div>
       </>}
     </>
