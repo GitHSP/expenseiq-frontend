@@ -709,11 +709,10 @@ export default function FinancialPlanner({
           {/* Expected income, payments and what's left, like Next month */}
           {checklist.length > 0 && (() => {
             const amt = i => parseFloat(i.is_completed && i.paid_amount ? i.paid_amount : i.amount) || 0;
-            const income = checklist.filter(i => i.category === "income");
+            // Income isn't a checklist item: the plan's total comes from the income in Set up.
+            const incomeTotal = parseFloat(currentPlan?.total_income) || 0;
             const pays = checklist.filter(i => i.category !== "income" && i.category !== "debt_extra");
             const extras = checklist.filter(i => i.category === "debt_extra" && (parseFloat(i.amount) || 0) > 0);
-            const incomeTotal = income.reduce((t, i) => t + amt(i), 0);
-            const received = income.filter(i => i.is_completed).reduce((t, i) => t + amt(i), 0);
             const payTotal = pays.reduce((t, i) => t + amt(i), 0);
             const paid = pays.filter(i => i.is_completed).reduce((t, i) => t + amt(i), 0);
             const left = incomeTotal - payTotal;
@@ -727,10 +726,10 @@ export default function FinancialPlanner({
             );
             return (
               <div className="card" style={{ marginBottom:12, display:"flex", flexWrap:"wrap", gap:20 }}>
-                {stat("Expected income", income.length ? fmt(incomeTotal) : "None added", "#059669",
-                      income.length ? `${fmt(received)} received so far` : "Add it in Set up")}
+                {stat("Expected income", incomeTotal > 0 ? fmt(incomeTotal) : "None added", "#059669",
+                      incomeTotal > 0 ? "from your income in Set up" : "Add it in Set up")}
                 {stat("Payments", fmt(payTotal), C.text, `${fmt(paid)} paid · ${fmt(payTotal - paid)} to pay`)}
-                {income.length > 0 && stat(left < 0 ? "Short by" : "Left over", fmt(Math.abs(left)), left < 0 ? "#dc2626" : "#059669",
+                {incomeTotal > 0 && stat(left < 0 ? "Short by" : "Left over", fmt(Math.abs(left)), left < 0 ? "#dc2626" : "#059669",
                       left < 0 ? "payments are more than income"
                         : extraTotal > 0 ? `${fmt(extraTotal)} of it goes to ${extras.map(i => i.linked_debt_name || stripEmoji(i.label).split(" — ")[0]).join(", ")} as extra` : null)}
               </div>
