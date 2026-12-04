@@ -43,6 +43,21 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
         )}
       </div>
 
+      {plan.card_usage && (
+        <div className="card" style={{ marginBottom: 12, fontSize: 13 }}>
+          <div style={{ fontWeight: 700, marginBottom: 2 }}>Cards</div>
+          <div style={{ color: "var(--muted2)" }}>
+            {plan.card_usage.before}% of your limits at the start of {shortMonth} → <b style={{ color: "var(--text)" }}>{plan.card_usage.after}%</b> after these payments
+            {plan.card_usage.target !== null && plan.card_usage.strategy === "usage" && (
+              plan.card_usage.after <= plan.card_usage.target
+                ? <span style={{ color: "#059669", fontWeight: 600 }}> · under the {plan.card_usage.target}% target</span>
+                : <span style={{ color: "#dc2626", fontWeight: 600 }}> · target {plan.card_usage.target}%</span>
+            )}
+            . Before new spending.
+          </div>
+        </div>
+      )}
+
       <div className="card">
         {plan.payments.length === 0 ? (
           <div style={{ fontSize: 13, color: "var(--muted)" }}>Nothing planned yet. Add payments in the Recurring tab.</div>
