@@ -92,7 +92,7 @@ export default function UsagePlan({ fmt }) {
             {data.plan.map(p => (
               <span key={p.month} style={{ fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 20, border: "1px solid var(--border)",
                                            background: p.target === target && p.month === months[0] ? "var(--accent-bg)" : "transparent" }}>
-                {monthName(p.month)}: {p.target}%
+                {monthName(p.month)}: {p.target ? `${p.target}%` : "paid off"}
               </span>
             ))}
           </div>
