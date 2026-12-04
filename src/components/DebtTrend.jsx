@@ -16,7 +16,9 @@ export default function DebtTrend({ points, fmt, height = 44, label = "since", e
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12 }}>
         <span style={{ fontWeight: 600, color: down ? "var(--pos-text)" : "var(--neg-text)" }}>
-          {down ? "▼" : "▲"} {fmt(Math.abs(change))} {label} {short(first.when).replace(/, \d{4}$/, "")}
+          {/* The year only when it isn't this year ("since Jan 15" read like a date to come) */}
+          {down ? "▼" : "▲"} {fmt(Math.abs(change))} {label} {String(first.when).startsWith(String(new Date().getFullYear()))
+            ? short(first.when).replace(/, \d{4}$/, "") : short(first.when)}
         </span>
         <span style={{ color: "var(--muted)" }}>{endLabel} {short(last.when)}</span>
       </div>
