@@ -34,6 +34,13 @@ export default function StatementsOnly({ fmt, onChanged }) {
     finally { setBusy(""); }
   }
 
+  async function countDeposits() {
+    setBusy("Counting..."); setErr("");
+    try { const res = await expensesAPI.countDeposits(); setInfo(res); setDone(res); onChanged?.(); }
+    catch (e) { setErr(e.message || "Couldn't count them."); }
+    finally { setBusy(""); }
+  }
+
   async function switchOff() {
     if (!window.confirm("Stop following statements only? Temporary expenses will be kept for good.")) return;
     setBusy("Switching..."); setErr("");
@@ -69,6 +76,25 @@ export default function StatementsOnly({ fmt, onChanged }) {
               {done.from_statements ? `, and ${done.from_statements} statement row${done.from_statements === 1 ? "" : "s"} (${fmt(Number(done.from_statements_total))}) took their place` : ""}.
               {done.income_removed ? ` Removed ${done.income_removed} typed-in income entr${done.income_removed === 1 ? "y" : "ies"}.` : ""}
               {done.deposits_to_income ? ` ${done.deposits_to_income} deposit${done.deposits_to_income === 1 ? "" : "s"} (${fmt(Number(done.deposits_to_income_total))}) now count as income.` : ""}
+            </div>
+          )}
+          {info.deposits_to_income > 0 && (
+            <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--warn-border, var(--border))", background: "var(--warn-bg, var(--subtle))" }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>
+                {info.deposits_to_income} bank deposit{info.deposits_to_income === 1 ? "" : "s"} not counted as income ({fmt(Number(info.deposits_to_income_total))})
+              </div>
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 2 }}>
+                Skipped as "already recorded" when the statement was uploaded, but that entry is gone now.
+                Friends and roommates (your rules), refunds and own transfers stay out.
+              </div>
+              <button className="btn-primary" style={{ marginTop: 8, padding: "7px 14px", fontSize: 13 }} disabled={!!busy} onClick={countDeposits}>
+                {busy || "Count them as income"}
+              </button>
+            </div>
+          )}
+          {done?.deposits_counted > 0 && (
+            <div style={{ fontSize: 13, marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "var(--accent-bg)" }}>
+              {done.deposits_counted} deposit{done.deposits_counted === 1 ? "" : "s"} ({fmt(Number(done.deposits_counted_total))}) now count as income.
             </div>
           )}
           {info.pending > 0 && row("Temporary now", info.pending, "Waiting for their statement")}

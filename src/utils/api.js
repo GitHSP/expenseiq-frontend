@@ -187,6 +187,10 @@ export const expensesAPI = {
   setStatementsOnly: async (on) => rememberStatementsOnly(await handleResponse(await authFetch(`${BASE_URL}/expenses/statements-only/`, {
     method: "POST", headers: getHeaders(true), body: JSON.stringify({ on }),
   }))),
+  // Statements only: count bank deposits that aren't income yet.
+  countDeposits: async () => rememberStatementsOnly(await handleResponse(await authFetch(`${BASE_URL}/expenses/statements-only/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify({ deposits: true }),
+  }))),
   bulkDelete: async (ids, label) => {
     const res = await authFetch(`${BASE_URL}/expenses/bulk-delete/`, {
       method: "POST", headers: getHeaders(true),
