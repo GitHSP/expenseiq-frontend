@@ -366,6 +366,8 @@ export const accountsAPI = {
   summary: async () => handleResponse(await authFetch(`${BASE_URL}/statements/summary/`, { headers: getHeaders(true) })),
   breakdown: async (month) => handleResponse(await authFetch(
     `${BASE_URL}/statements/breakdown/${month ? `?month=${encodeURIComponent(month)}` : ""}`, { headers: getHeaders(true) })),
+  cards: async (months = 6) => handleResponse(await authFetch(
+    `${BASE_URL}/statements/cards/?months=${encodeURIComponent(months)}`, { headers: getHeaders(true) })),
   rules: async () => handleResponse(await authFetch(`${BASE_URL}/statements/rules/`, { headers: getHeaders(true) })),
   addRule: async (rule) => handleResponse(await authFetch(`${BASE_URL}/statements/rules/`, {
     method: "POST", headers: getHeaders(true), body: JSON.stringify(rule),

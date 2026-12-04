@@ -142,7 +142,11 @@ export default function ImportStatementModal({ onClose, onImported, formatAmount
   const pairCount  = rows.filter(r => r.transfer_match?.type === "pair").length / 2;
   const earlierHalves = rows.filter(r => r.transfer_match?.type === "existing");
   const ticks      = rows.filter(r => r.tick);
-  const expenses   = selected.filter(r => r.kind === "expense");
+  // A card purchase isn't an expense: the payment to the card from the bank is.
+  const onCard     = i => (assign[i]?.id ? (preview?.accounts || []).find(a => a.id === assign[i].id)?.kind
+                                         : assign[i]?.kind) === "credit_card";
+  const cardBuys   = selected.filter(r => r.kind === "expense" && onCard(r.file));
+  const expenses   = selected.filter(r => r.kind === "expense" && !onCard(r.file));
   const income     = selected.filter(r => r.kind === "income");
   const sum        = list => list.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
   // Distinct new accounts detected across the files, so several statements
@@ -412,6 +416,8 @@ export default function ImportStatementModal({ onClose, onImported, formatAmount
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
               <div style={{ fontSize: 13, color: "var(--muted2)" }}>
                 {expenses.length} expense{expenses.length === 1 ? "" : "s"} ({fmt(sum(expenses))})
+                {cardBuys.length > 0 && <span title="Card purchases go to Analytics → Cards. The payment to the card from your bank is what counts as spending.">
+                  {" · "}{cardBuys.length} card purchase{cardBuys.length === 1 ? "" : "s"} ({fmt(sum(cardBuys))}, under Cards)</span>}
                 {" · "}{income.length} income ({fmt(sum(income))})
                 {rows.length - selected.length > 0 && ` · ${rows.length - selected.length} skipped`}
                 {ticks.length > 0 && <> · <strong style={{ color: "#059669" }}>{ticks.length} Planner item{ticks.length === 1 ? "" : "s"} to tick</strong></>}

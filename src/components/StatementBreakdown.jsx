@@ -4,7 +4,8 @@ import { accountsAPI } from "../utils/api";
 
 // One month straight from the uploaded statements, across every account:
 // spending by category, sent abroad, interest and fees (all counted), then
-// card payments and own transfers (not spending), and money in.
+// card payments from the bank (counted; card purchases are under Cards), own
+// transfers (not spending), and money in.
 
 const monthName = ym => new Date(`${ym}-15T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });

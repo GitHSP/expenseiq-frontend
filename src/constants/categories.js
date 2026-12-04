@@ -22,6 +22,7 @@ export const BUILTIN_CATEGORIES = [
   { name: "Loan & BNPL Payments",   icon: "hand-coins"    , color: "#be123c" },
   { name: "Household",              icon: "washing-machine", color: "#14b8a6" },
   { name: "Immigration",            icon: "file-text"     , color: "#64748b" },
+  { name: "Credit card payment",    icon: "credit-card"   , color: "#475569" },
   { name: "Other",                  icon: "package"       , color: "#6b7280" },
 ];
 

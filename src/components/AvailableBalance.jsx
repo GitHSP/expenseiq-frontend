@@ -88,8 +88,17 @@ export function BalanceEditor({ account, fmt, onSaved }) {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <label style={{ flex: "1 1 140px", fontSize: 12, color: "var(--muted)" }}>
               Current balance (CAD)
-              <input type="number" inputMode="decimal" step="0.01" value={balance} placeholder="e.g. 1250.40"
-                onChange={e => setBalance(e.target.value)} style={{ ...field, width: "100%", marginTop: 4 }} />
+              <span style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                {/* Phone number pads have no minus key: this flips the sign. */}
+                <button type="button" className={String(balance).startsWith("-") ? "btn-primary" : "btn-secondary"}
+                  aria-label={String(balance).startsWith("-") ? "Overdrawn: make it a plus number" : "Overdrawn: make it a minus number"}
+                  onClick={e => { e.preventDefault(); setBalance(b => String(b).startsWith("-") ? String(b).slice(1) : `-${b}`); }}
+                  style={{ padding: "0 12px", fontSize: 16, fontWeight: 800, minWidth: 44 }}>
+                  {String(balance).startsWith("-") ? "−" : "+"}
+                </button>
+                <input type="text" inputMode="decimal" value={balance} placeholder="e.g. 1250.40"
+                  onChange={e => setBalance(e.target.value.replace(/[^0-9.-]/g, ""))} style={{ ...field, width: "100%", minWidth: 0 }} />
+              </span>
             </label>
             <label style={{ flex: "1 1 140px", fontSize: 12, color: "var(--muted)" }}>
               Overdraft limit (CAD)
@@ -98,7 +107,7 @@ export function BalanceEditor({ account, fmt, onSaved }) {
             </label>
           </div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>
-            If you're overdrawn, type the balance as a minus number, e.g. -120.
+            If you're overdrawn, tap + to make it a minus number (−120).
           </div>
           <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
             <button className="btn-primary" disabled={busy} style={{ padding: "7px 14px", fontSize: 12 }} onClick={save}>
