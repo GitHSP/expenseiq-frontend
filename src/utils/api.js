@@ -538,6 +538,33 @@ export const financialPlannerAPI = {
     });
     return handleResponse(res);
   },
+  // Aurora reads a policy's documents; onEvent gets each streamed line
+  // ({t: "step" | "text" | "done" | "error", ...}) as it arrives.
+  readPolicyDocuments: async (id, documents, onEvent, signal) => {
+    const res = await authFetch(`${FP_URL}/investments/${id}/read/`, {
+      method: "POST", headers: getHeaders(true), body: JSON.stringify({ documents }), signal,
+    });
+    if (!res.ok) {
+      let msg = "Aurora couldn't start reading.";
+      try { msg = (await res.json()).error || msg; } catch { /* not JSON */ }
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (line) onEvent(JSON.parse(line));
+      }
+    }
+    if (buf.trim()) onEvent(JSON.parse(buf.trim()));
+  },
   updateInvestment: async (id, data) => {
     const res = await authFetch(`${FP_URL}/investments/${id}/`, {
       method: "PATCH", headers: getHeaders(true), body: JSON.stringify(data),

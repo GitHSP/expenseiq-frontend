@@ -26,7 +26,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
 
   if (err) return <div className="card" style={{ marginTop: 20, fontSize: 13, color: "#dc2626" }}>{err}</div>;
   if (!data) return null;
-  if (!data.contributions.length && !data.long_term.length && !(data.savings || []).length) return null;
+  if (!data.contributions.length && !data.long_term.length && !(data.savings || []).length && !(data.worth?.items || []).length) return null;
 
   // getRate gives units of a currency per 1 CAD.
   const toCad = (v, cur) => {
@@ -100,8 +100,86 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
     </>;
   };
 
+  // What it's all worth, debts left out: now and in 1, 5, 10, 20 years.
+  const worth = data.worth && data.worth.items.length ? (() => {
+    const w = data.worth;
+    const keys = w.years.map(String);
+    const sum = pick => w.items.reduce((t, it) => t + (toCad(pick(it), it.currency) || 0), 0);
+    const totals = { now: sum(it => it.now), ...Object.fromEntries(keys.map(k => [k, sum(it => it.at[k] ?? it.now)])) };
+    const unconverted = w.items.some(it => toCad(it.now, it.currency) === null);
+    const yearOf = k => new Date(`${w.dates[k]}T12:00:00`).getFullYear();
+    const max = Math.max(totals.now, ...keys.map(k => totals[k]), 1);
+    const cell = { padding: "7px 6px", textAlign: "right", whiteSpace: "nowrap" };
+    return (
+      <>
+        <div style={eyebrow}>What you own</div>
+        <div className="card" style={{ marginBottom: 12, background: "linear-gradient(135deg, rgba(5,150,105,0.10), rgba(0,112,243,0.08))" }}>
+          <div style={{ fontSize: 12, color: "var(--muted2)" }}>Worth now, debts not counted</div>
+          <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.5px", color: "#059669", lineHeight: 1.15 }}>
+            {fmt(totals.now)}{unconverted ? " +" : ""}
+          </div>
+          {/* Growth ahead: one bar per point in time */}
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${keys.length + 1}, 1fr)`, gap: 8, alignItems: "end", marginTop: 14, height: 120 }}
+            role="img" aria-label={`Worth now ${fmt(totals.now)}; ${keys.map(k => `in ${k} year${k === "1" ? "" : "s"} ${fmt(totals[k])}`).join("; ")}`}>
+            {[["now", "Now"], ...keys.map(k => [k, `${k} yr${k === "1" ? "" : "s"}`])].map(([k, label]) => (
+              <div key={k} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", minWidth: 0 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", marginBottom: 4, whiteSpace: "nowrap" }}>
+                  {totals[k] >= 1e6 ? `${(totals[k] / 1e6).toFixed(2)}M` : totals[k] >= 1e4 ? `${Math.round(totals[k] / 1000)}k` : Math.round(totals[k]).toLocaleString()}
+                </div>
+                <div style={{ width: "100%", maxWidth: 46, height: `${Math.max(4, (totals[k] / max) * 80)}px`, borderRadius: "6px 6px 2px 2px",
+                              background: k === "now" ? "#059669" : "#0070f3", opacity: k === "now" ? 1 : 0.55 + 0.45 * (keys.indexOf(k) + 1) / keys.length }} />
+                <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 4 }}>{label}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 13, marginTop: 12 }}>
+            {keys.filter(k => totals[k] > totals.now).slice(0, 1).map(k => (
+              <span key={k}>In {k} year{k === "1" ? "" : "s"} ({yearOf(k)}): <b style={{ color: "#059669" }}>+{fmt(totals[k] - totals.now)}</b> more. </span>
+            ))}
+            {totals[keys[keys.length - 1]] > totals.now && (
+              <span>By {yearOf(keys[keys.length - 1])}: <b>{fmt(totals[keys[keys.length - 1]])}</b>.</span>
+            )}
+          </div>
+
+          <div style={{ overflowX: "auto", marginTop: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr style={{ color: "var(--muted2)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.4px" }}>
+                  <th style={{ ...cell, textAlign: "left" }}></th><th style={cell}>Now</th>
+                  {keys.map(k => <th key={k} style={cell}>{yearOf(k)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {w.items.map(it => (
+                  <tr key={`${it.kind}-${it.name}`} style={{ borderTop: "1px solid var(--subtle2)" }}>
+                    <td style={{ ...cell, textAlign: "left", whiteSpace: "normal", minWidth: 120 }}>
+                      <div style={{ fontWeight: 600 }}>{it.name}</div>
+                      {it.note && <div style={{ fontSize: 11, color: "var(--muted2)" }}>{it.note}</div>}
+                    </td>
+                    <td style={{ ...cell, fontWeight: 600 }}>{shown(it.now, it.currency)}</td>
+                    {keys.map(k => <td key={k} style={cell}>{it.at[k] === null ? "—" : shown(it.at[k], it.currency)}</td>)}
+                  </tr>
+                ))}
+                <tr style={{ borderTop: "1px solid var(--border)", fontWeight: 800 }}>
+                  <td style={{ ...cell, textAlign: "left" }}>Total</td>
+                  <td style={{ ...cell, color: "#059669" }}>{fmt(totals.now)}</td>
+                  {keys.map(k => <td key={k} style={cell}>{fmt(totals[k])}</td>)}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 8 }}>
+            Debts aren't counted. Ahead is an estimate: deposits and chits as planned, policies at their expected return
+            (what cancelling would pay), bank balances kept as they are, nothing new added.{unconverted ? " Some amounts have no exchange rate yet, so they're left out of the totals." : ""}
+          </div>
+        </div>
+      </>
+    );
+  })() : null;
+
   return (
     <div style={{ marginTop: 20 }}>
+      {worth}
       {data.contributions.length > 0 && <>
         <div style={eyebrow}>Monthly savings</div>
         <div className="card" style={{ marginBottom: 12 }}>

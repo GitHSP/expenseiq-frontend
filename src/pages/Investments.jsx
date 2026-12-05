@@ -3,6 +3,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "rec
 import Icon from "../components/Icon";
 import PolicyPlan, { PastePlan } from "../components/PolicyPlan";
 import DocumentsPanel from "../components/DocumentsPanel";
+import AuroraReader from "../components/AuroraReader";
 import { financialPlannerAPI } from "../utils/api";
 
 // Investments: insurance policies with a cash value, chits, recurring and
@@ -547,7 +548,7 @@ function ExpectedValue({ s, m }) {
   );
 }
 
-function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDeletePayment, onReplace, show, display }) {
+function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDeletePayment, onReplace, show, display, canAurora }) {
   const [open, setOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const kind = KINDS[inv.kind];
@@ -663,6 +664,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
       {inv.kind === "insurance" && !s.plan && (
         <div style={{ marginTop: 12 }}><PastePlan inv={inv} onSaved={onReplace} /></div>
       )}
+      {inv.kind === "insurance" && canAurora && <AuroraReader inv={inv} onSaved={onReplace} m={m} />}
       {inv.kind === "insurance" && !s.plan && s.expected?.length > 0 && (
         <>
           <button className="btn-secondary" style={{ marginTop: 12, padding: "6px 12px", fontSize: 12 }} onClick={() => setOpen(o => !o)}>
@@ -691,7 +693,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
 // ── Page ──
 
 export default function Investments({
-  getRate = c => (c === "CAD" ? 1 : null), currency = "CAD", formatAmount, showToast = () => {}, recurring = [],
+  getRate = c => (c === "CAD" ? 1 : null), currency = "CAD", formatAmount, showToast = () => {}, recurring = [], canAurora = false,
 }) {
   // An amount in `cur`, shown in the currency picked in the app: exact when
   // they're the same (₹7,000 stays ₹7,000), else converted at today's rate.
@@ -840,7 +842,7 @@ export default function Investments({
             </div>
             {group.map(inv => (
               <InvestmentCard key={inv.id} inv={inv} recurring={recurring} onEdit={openEdit} onDelete={remove}
-                onAddPayment={addPayment} onDeletePayment={deletePayment} onReplace={replace} show={show} display={display} />
+                onAddPayment={addPayment} onDeletePayment={deletePayment} onReplace={replace} show={show} display={display} canAurora={canAurora} />
             ))}
           </div>
         );

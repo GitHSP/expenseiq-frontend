@@ -507,7 +507,7 @@ async function handleLogout() {
         return <Citizenship />;
       case "investments":
         return <Investments getRate={getRate} currency={currency} formatAmount={formatAmount}
-                            showToast={showToast} recurring={recurring} />;
+                            showToast={showToast} recurring={recurring} canAurora={can("aurora")} />;
       case "profile":
         return (
           <Profile
