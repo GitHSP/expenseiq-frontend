@@ -48,6 +48,58 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
     </div>
   );
 
+  const has = x => x !== null && x !== undefined;
+  const pct = x => `${parseFloat(x) >= 0 ? "+" : ""}${parseFloat(x)}%`;
+  const signed = (x, cur) => <span style={{ color: parseFloat(x) >= 0 ? "#059669" : "#dc2626", fontWeight: 600 }}>
+    {parseFloat(x) >= 0 ? "+" : "−"}{shown(Math.abs(parseFloat(x)), cur)}</span>;
+  const section = t => <div style={{ ...eyebrow, fontSize: 11, margin: "12px 0 2px" }}>{t}</div>;
+
+  // A chit, in the order it happens: what you pay, what the share saves you,
+  // the prize, then how the result adds up.
+  const chitDetails = v => {
+    const cur = v.currency;
+    const setInst = parseFloat(v.set_instalment) || 0;
+    const parts = [
+      has(v.share_at_end) && ["Share (dividend) over the whole chit", v.share_at_end],
+      v.prized && has(v.deposit_interest_at_end) && ["Interest on the prize", v.deposit_interest_at_end],
+      v.prized && parseFloat(v.bid_discount) > 0 && ["Discount given up to take the prize", -parseFloat(v.bid_discount)],
+    ].filter(Boolean);
+    const rest = parseFloat(v.profit_at_end) - parts.reduce((t, [, x]) => t + parseFloat(x), 0);
+    if (Math.abs(rest) >= 1) parts.push([v.prized ? "Other (chit value vs. instalments)" : "Chit value received vs. set instalments", rest]);
+    return <>
+      {section("Payments")}
+      {setInst > 0 && row("Set instalment", `${shown(setInst, cur)}/mo`)}
+      {row(`Paid until now (${v.payments_made} instalments)`, shown(v.paid_so_far, cur), true)}
+      {parseFloat(v.share_so_far) > 0 && row(`Instead of ${native(v.set_so_far, cur)} at the set instalment`,
+        <span>{signed(v.share_so_far, cur)} saved by the share{has(v.share_pct_so_far) ? ` (${parseFloat(v.share_pct_so_far)}% less)` : ""}</span>)}
+      {v.payments_left > 0 && row(`Still to pay (${v.payments_left} left, ${native(v.per_month, cur)}${v.last_instalment && parseFloat(v.last_instalment) > parseFloat(v.per_month) + 1 ? ` rising to ~${native(v.last_instalment, cur)}` : " each"})`, shown(v.still_to_pay, cur))}
+      {v.months_behind > 0 && row("Not logged yet", `${v.months_behind} month${v.months_behind === 1 ? "" : "s"}`)}
+      {v.end_date && row("Ends", monthYear(v.end_date))}
+
+      {v.prized && <>
+        {section("Prize")}
+        {row(`Received${v.prized_date ? ` (${monthYear(v.prized_date)})` : ""}`, v.prize_amount ? shown(v.prize_amount, cur) : "Yes")}
+        {v.deposit_value_now && row(`Deposit now${v.deposit_where ? ` (${v.deposit_where}${v.deposit_rate ? `, ${parseFloat(v.deposit_rate)}%` : ""})` : ""}`, shown(v.deposit_value_now, cur))}
+        {has(v.deposit_interest_so_far) && row("Interest on it so far", signed(v.deposit_interest_so_far, cur))}
+      </>}
+
+      {section("Profit until now")}
+      {row(v.prized ? "Share + interest so far" : "Share so far",
+        <span>{signed(v.profit_so_far, cur)}{has(v.profit_so_far_pct) ? ` (${pct(v.profit_so_far_pct)} of what you've paid)` : ""}</span>)}
+
+      {section("At the end")}
+      {parts.map(([label, x]) => <div key={label}>{row(label, signed(x, cur))}</div>)}
+      <div style={{ borderTop: "1px solid var(--subtle2)", marginTop: 6, paddingTop: 2 }}>
+        {row(parseFloat(v.profit_at_end) >= 0 ? "Profit at the end" : "Loss at the end",
+          <b>{signed(v.profit_at_end, cur)}{has(v.profit_pct) ? ` (${pct(v.profit_pct)})` : ""}</b>)}
+        {has(v.yearly_return) && row("Expected return", <b style={{ color: parseFloat(v.yearly_return) >= 0 ? "#059669" : "#dc2626" }}>{parseFloat(v.yearly_return)}% a year</b>)}
+      </div>
+      <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
+        Profit % is of everything you pay in over the whole chit. The yearly return also counts when each payment went in and when the money comes back.
+      </div>
+    </>;
+  };
+
   return (
     <div style={{ marginTop: 20 }}>
       {data.contributions.length > 0 && <>
@@ -98,28 +150,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                 {v.maturity && row(`At maturity${v.rate ? ` (${parseFloat(v.rate)}%)` : ""}`, shown(v.maturity, v.currency), true)}
                 {v.interest_at_maturity && row("Interest by then", `${shown(v.interest_at_maturity, v.currency)}${v.interest_pct ? ` (+${parseFloat(v.interest_pct)}%)` : ""}`)}
               </> : <>
-                {v.chit_value && row("Chit value", shown(v.chit_value, v.currency))}
-                {row(`Paid until now (${v.payments_made} instalments)`, shown(v.paid_so_far, v.currency), true)}
-                {v.payments_left > 0 && row(`Still to pay (${v.payments_left} instalments, ${native(v.per_month, v.currency)}${v.last_instalment && parseFloat(v.last_instalment) > parseFloat(v.per_month) + 1 ? ` rising to ~${native(v.last_instalment, v.currency)}` : " each"})`, shown(v.still_to_pay, v.currency))}
-                {v.months_behind > 0 && row("Not logged yet", `${v.months_behind} month${v.months_behind === 1 ? "" : "s"}`)}
-                {v.prized ? <>
-                  {row(`Prize received${v.prized_date ? ` (${monthYear(v.prized_date)})` : ""}`, v.prize_amount ? shown(v.prize_amount, v.currency) : "Yes")}
-                  {v.deposit_value_now && row(`Deposit now${v.deposit_where ? ` (${v.deposit_where}${v.deposit_rate ? `, ${parseFloat(v.deposit_rate)}%` : ""})` : ""}`, shown(v.deposit_value_now, v.currency))}
-                  {v.deposit_interest_so_far && row("Interest on the prize so far", shown(v.deposit_interest_so_far, v.currency))}
-                  {v.deposit_interest_at_end && row("Interest on the prize by the end", shown(v.deposit_interest_at_end, v.currency))}
-                </> : null}
-                {v.end_date && row("Ends", `${monthYear(v.end_date)}${v.payments_left > 0 ? ` · ${v.payments_left} instalment${v.payments_left === 1 ? "" : "s"} left` : ""}`)}
-                {row(parseFloat(v.profit_at_end) >= 0 ? "Profit at the end" : "Loss at the end",
-                     <span style={{ color: parseFloat(v.profit_at_end) >= 0 ? "#059669" : "#dc2626", fontWeight: 700 }}>
-                       {shown(Math.abs(parseFloat(v.profit_at_end)), v.currency)}
-                       {v.profit_pct !== null && v.profit_pct !== undefined ? ` (${parseFloat(v.profit_pct) >= 0 ? "+" : ""}${parseFloat(v.profit_pct)}%)` : ""}</span>)}
-                {v.yearly_return !== null && v.yearly_return !== undefined &&
-                  row("Expected return", <b style={{ color: parseFloat(v.yearly_return) >= 0 ? "#059669" : "#dc2626" }}>{parseFloat(v.yearly_return)}% a year</b>)}
-                {v.profit_pct !== null && v.profit_pct !== undefined && (
-                  <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 4 }}>
-                    Profit % is of everything paid in over the whole chit. The yearly return also counts when each rupee went in and came back.
-                  </div>
-                )}
+                {chitDetails(v)}
               </>}
             </div>
           ))}
