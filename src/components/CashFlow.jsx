@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Icon from "./Icon";
 import { financialPlannerAPI } from "../utils/api";
+import { updatedAgo } from "./AvailableBalance";
 
 // Planner → Cash flow: the bank balance day by day, so a tight week shows up
 // before it happens. The server works in CAD; this shows the app's currency.
@@ -73,7 +74,9 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
 
       <div className="card" style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 18 }}>
         <Kpi label="Balance now" value={fmt(data.start_balance)}
-          sub={data.entered ? "as you entered" : data.statement_date ? `statement of ${shortDay(data.statement_date)}` : "no statement yet"} />
+          sub={data.entered ? "as you entered"
+            : data.balance_source === "typed" ? `${data.typed.account}, ${updatedAgo(data.typed.updated_at)}${(data.typed.pay_since || []).length ? `, + expected income since (${data.typed.pay_since.map(p => shortDay(p.date)).join(", ")})` : ""}${num(data.typed.paid_since) ? ", less what you've paid since" : ""}`
+            : data.statement_date ? `statement of ${shortDay(data.statement_date)}` : "no statement yet"} />
         <Kpi label="Lowest point" value={fmt(lowest)} sub={shortDay(data.lowest_date)} />
         <Kpi label="Coming in" value={fmt(data.money_in)} sub={`next ${data.days} days`} />
         <Kpi label="Going out" value={fmt(data.money_out)} sub={`next ${data.days} days`} />
