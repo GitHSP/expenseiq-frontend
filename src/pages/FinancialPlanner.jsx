@@ -5,6 +5,7 @@ import NextMonthPlan               from "../components/NextMonthPlan";
 import CashFlow                    from "../components/CashFlow";
 import SpendingLimits              from "../components/SpendingLimits";
 import SavingsGoals                from "../components/SavingsGoals";
+import SavingsOverview             from "../components/SavingsOverview";
 import DebtTrend                   from "../components/DebtTrend";
 import { financialPlannerAPI }     from "../utils/api";
 import Icon, { IconLabel, stripEmoji } from "../components/Icon";
@@ -1032,7 +1033,10 @@ export default function FinancialPlanner({
 
       {/* ── Confirm Modal ── */}
       {activeTab === "fund" && (
-        <SavingsGoals fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} currency={currency} getRate={getRate} />
+        <>
+          <SavingsOverview fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} getRate={getRate} />
+          <SavingsGoals fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} currency={currency} getRate={getRate} />
+        </>
       )}
 
       {confirmItem && (

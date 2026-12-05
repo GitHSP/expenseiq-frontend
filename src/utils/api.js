@@ -560,6 +560,7 @@ export const financialPlannerAPI = {
     });
     return handleResponse(res);
   },
+  getSavingsOverview: async () => handleResponse(await authFetch(`${FP_URL}/savings-overview/`, { headers: getHeaders(true) })),
   getGoals: async () => {
     const res = await authFetch(`${FP_URL}/goals/`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
