@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { financialPlannerAPI } from "../utils/api";
 
-// Planner → Savings: what goes into savings every month (emergency fund, RDs,
-// chits, insurance premiums) and the insurance policies as long-term goals.
+// Planner → Savings: what goes into savings every month (emergency fund, RDs
+// and chits in full; for insurance only the part of the premium that goes into
+// the fund), the share of income that is, the RDs and chits in detail, and the
+// insurance policies as long-term goals.
 // Amounts come in each one's own currency (an RD stays in rupees); totals are
 // shown in the app's currency.
 
 const KIND = { emergency: "Emergency fund", insurance: "Insurance", rd: "Recurring deposit", chit: "Chit", fd: "Fixed deposit" };
 const SYMBOL = { CAD: "$", INR: "₹", USD: "US$" };
-const native = (v, cur) => `${SYMBOL[cur] || `${cur} `}${Math.round(parseFloat(v) || 0).toLocaleString("en-US")}`;
+// Rupees the Indian way (₹10,00,000), everything else 1,000,000.
+const native = (v, cur) => `${SYMBOL[cur] || `${cur} `}${Math.round(parseFloat(v) || 0).toLocaleString(cur === "INR" ? "en-IN" : "en-US")}`;
+const lakh = v => { const n = parseFloat(v) || 0; return n >= 100000 ? ` (${+(n / 100000).toFixed(2)} lakh)` : ""; };
 const monthYear = iso => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "";
 const eyebrow = { fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.6px", margin: "0 2px 8px" };
 
@@ -22,7 +26,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
 
   if (err) return <div className="card" style={{ marginTop: 20, fontSize: 13, color: "#dc2626" }}>{err}</div>;
   if (!data) return null;
-  if (!data.contributions.length && !data.long_term.length) return null;
+  if (!data.contributions.length && !data.long_term.length && !(data.savings || []).length) return null;
 
   // getRate gives units of a currency per 1 CAD.
   const toCad = (v, cur) => {
@@ -36,6 +40,13 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
   };
   const total = data.contributions.reduce((s, c) => s + (toCad(c.per_month, c.currency) || 0), 0);
   const missing = data.contributions.some(c => toCad(c.per_month, c.currency) === null);
+  const income = parseFloat(data.income_per_month) || 0;
+  const share = income > 0 ? (total / income) * 100 : null;
+  const row = (label, value, strong) => (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13, marginTop: 4 }}>
+      <span style={{ color: "var(--muted2)" }}>{label}</span>{strong ? <b>{value}</b> : <span>{value}</span>}
+    </div>
+  );
 
   return (
     <div style={{ marginTop: 20 }}>
@@ -50,6 +61,9 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                   {[KIND[c.kind], c.provider,
                     c.frequency !== "monthly" ? `${native(c.payment, c.currency)} ${c.frequency.replace("_", "-")}` : null,
                     c.ends ? `until ${monthYear(c.ends)}` : null].filter(Boolean).join(" · ")}
+                  {c.kind === "insurance" && (c.cost_per_month
+                    ? <span style={{ display: "block" }}>Into the fund, of the {shown(c.premium_per_month, c.currency)} premium: the cover, fees and tax take {shown(c.cost_per_month, c.currency)}</span>
+                    : <span style={{ display: "block" }}>The whole premium: add the policy plan or yearly cost on Investments to count only what's invested</span>)}
                 </span>
               </span>
               <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", textAlign: "right" }}>{shown(c.per_month, c.currency)}<span style={{ fontWeight: 500, color: "var(--muted2)" }}>/mo</span></span>
@@ -59,6 +73,48 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
             <span>Total a month</span>
             <span style={{ whiteSpace: "nowrap" }}>{fmt(total)}{missing ? " + more" : ""}</span>
           </div>
+          {share !== null && (
+            <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 4 }}>
+              <b style={{ color: "var(--text)" }}>{share.toFixed(1)}%</b> of your income ({fmt(income)} a month expected in the Planner)
+            </div>
+          )}
+        </div>
+      </>}
+
+      {(data.savings || []).length > 0 && <>
+        <div style={eyebrow}>Savings</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12, marginBottom: 12 }}>
+          {data.savings.map(v => (
+            <div key={v.id} className="card">
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{v.name}</div>
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 8 }}>
+                {[KIND[v.kind], v.provider, v.kind === "rd" && v.maturity_date ? `matures ${monthYear(v.maturity_date)}` : null,
+                  v.kind === "chit" && v.chit_value ? `${native(v.chit_value, v.currency)}${v.currency === "INR" ? lakh(v.chit_value) : ""} chit` : null].filter(Boolean).join(" · ")}
+              </div>
+              {v.kind === "rd" ? <>
+                {row(`Paid in (${v.payments_made} deposits)`, shown(v.paid_so_far, v.currency))}
+                {row("Interest so far", shown(v.interest_so_far, v.currency))}
+                {row("Worth now", shown(v.value_now, v.currency), true)}
+                {v.maturity && row(`At maturity${v.rate ? ` (${parseFloat(v.rate)}%)` : ""}`, shown(v.maturity, v.currency), true)}
+                {v.interest_at_maturity && row("Interest by then", shown(v.interest_at_maturity, v.currency))}
+              </> : <>
+                {v.chit_value && row("Chit value", shown(v.chit_value, v.currency))}
+                {row(`Paid until now (${v.payments_made} instalments)`, shown(v.paid_so_far, v.currency), true)}
+                {v.payments_left > 0 && row(`Still to pay (${v.payments_left} × about ${native(v.per_month, v.currency)})`, shown(v.still_to_pay, v.currency))}
+                {v.months_behind > 0 && row("Not logged yet", `${v.months_behind} month${v.months_behind === 1 ? "" : "s"}`)}
+                {v.prized ? <>
+                  {row(`Prize received${v.prized_date ? ` (${monthYear(v.prized_date)})` : ""}`, v.prize_amount ? shown(v.prize_amount, v.currency) : "Yes")}
+                  {v.deposit_value_now && row(`Deposit now${v.deposit_where ? ` (${v.deposit_where}${v.deposit_rate ? `, ${parseFloat(v.deposit_rate)}%` : ""})` : ""}`, shown(v.deposit_value_now, v.currency))}
+                  {v.deposit_interest_so_far && row("Interest on the prize so far", shown(v.deposit_interest_so_far, v.currency))}
+                  {v.deposit_interest_at_end && row("Interest on the prize by the end", shown(v.deposit_interest_at_end, v.currency))}
+                </> : null}
+                {v.end_date && row("Ends", `${monthYear(v.end_date)}${v.payments_left > 0 ? ` · ${v.payments_left} instalment${v.payments_left === 1 ? "" : "s"} left` : ""}`)}
+                {row(parseFloat(v.profit_at_end) >= 0 ? "Profit at the end" : "Loss at the end",
+                     <span style={{ color: parseFloat(v.profit_at_end) >= 0 ? "#059669" : "#dc2626", fontWeight: 700 }}>
+                       {shown(Math.abs(parseFloat(v.profit_at_end)), v.currency)}</span>)}
+              </>}
+            </div>
+          ))}
         </div>
       </>}
 
