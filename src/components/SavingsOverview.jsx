@@ -19,6 +19,7 @@ const eyebrow = { fontSize: 12, fontWeight: 600, color: "var(--muted)", textTran
 export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 : null) }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
+  const [keepSaving, setKeepSaving] = useState(false);       // "What you own": keep saving the same each month
 
   useEffect(() => {
     financialPlannerAPI.getSavingsOverview().then(setData).catch(() => setErr("Couldn't load your savings."));
@@ -105,12 +106,15 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
     const w = data.worth;
     const keys = w.years.map(String);
     const sum = pick => w.items.reduce((t, it) => t + (toCad(pick(it), it.currency) || 0), 0);
-    const totals = { now: sum(it => it.now), ...Object.fromEntries(keys.map(k => [k, sum(it => it.at[k] ?? it.now)])) };
+    // As planned, or with the same saved each month after an RD or chit ends.
+    const atOf = (it, k) => (keepSaving && it.at_saving ? it.at_saving[k] : it.at[k]);
+    const canKeepSaving = w.items.some(it => it.at_saving);
+    const totals = { now: sum(it => it.now), ...Object.fromEntries(keys.map(k => [k, sum(it => atOf(it, k) ?? it.now)])) };
     const unconverted = w.items.some(it => toCad(it.now, it.currency) === null);
     const yearOf = k => new Date(`${w.dates[k]}T12:00:00`).getFullYear();
     const max = Math.max(totals.now, ...keys.map(k => totals[k]), 1);
     const cell = { padding: "7px 6px", textAlign: "right", whiteSpace: "nowrap" };
-    // Overall return: each item's return weighted by what it's worth now (bank balances aside).
+    // Overall return: each item's return weighted by what it's worth now.
     const earning = w.items.filter(it => it.return_pct !== null && it.return_pct !== undefined && (toCad(it.now, it.currency) || 0) > 0);
     const weight = earning.reduce((t, it) => t + toCad(it.now, it.currency), 0);
     const overall = weight > 0 ? earning.reduce((t, it) => t + parseFloat(it.return_pct) * toCad(it.now, it.currency), 0) / weight : null;
@@ -121,9 +125,9 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
         <div style={eyebrow}>What you own</div>
         <div className="card" style={{ marginBottom: 12, background: "linear-gradient(135deg, rgba(5,150,105,0.10), rgba(0,112,243,0.08))" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-            <div style={{ fontSize: 12, color: "var(--muted2)" }}>Worth now, debts not counted</div>
+            <div style={{ fontSize: 12, color: "var(--muted2)" }}>Savings and investments, worth now</div>
             {overall !== null && (
-              <div style={{ fontSize: 12, color: "var(--muted2)" }} title="Each item's return a year, weighted by what it's worth now. Bank balances aren't included.">
+              <div style={{ fontSize: 12, color: "var(--muted2)" }} title="Each item's return a year, weighted by what it's worth now.">
                 Overall return <b style={{ fontSize: 15, color: pctColor(overall) }}>{pctText(overall)}</b> a year
               </div>
             )}
@@ -131,6 +135,19 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
           <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.5px", color: "#059669", lineHeight: 1.15 }}>
             {fmt(totals.now)}{unconverted ? " +" : ""}
           </div>
+          {canKeepSaving && (
+            <div role="group" aria-label="Projection" style={{ display: "inline-flex", marginTop: 12, padding: 3, borderRadius: 100,
+                                                             border: "1px solid var(--border)", background: "var(--card)" }}>
+              {[[false, "As planned"], [true, "Keep saving the same each month"]].map(([on, label]) => (
+                <button key={label} type="button" aria-pressed={keepSaving === on} onClick={() => setKeepSaving(on)}
+                  style={{ padding: "5px 12px", borderRadius: 100, border: "none", cursor: "pointer", fontFamily: "inherit",
+                           fontSize: 12, fontWeight: 600, background: keepSaving === on ? "#059669" : "transparent",
+                           color: keepSaving === on ? "#fff" : "var(--muted2)" }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {/* Growth ahead: one bar per point in time */}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${keys.length + 1}, 1fr)`, gap: 8, alignItems: "end", marginTop: 14, height: 120 }}
             role="img" aria-label={`Worth now ${fmt(totals.now)}; ${keys.map(k => `in ${k} year${k === "1" ? "" : "s"} ${fmt(totals[k])}`).join("; ")}`}>
@@ -176,7 +193,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                       {it.return_basis && <div style={{ fontSize: 10, color: "var(--muted2)", whiteSpace: "normal", maxWidth: 130, marginLeft: "auto" }}>{it.return_basis}</div>}
                     </td>
                     <td style={{ ...cell, fontWeight: 600 }}>{shown(it.now, it.currency)}</td>
-                    {keys.map(k => <td key={k} style={cell}>{it.at[k] === null ? "—" : shown(it.at[k], it.currency)}</td>)}
+                    {keys.map(k => <td key={k} style={cell}>{atOf(it, k) === null ? "—" : shown(atOf(it, k), it.currency)}</td>)}
                   </tr>
                 ))}
                 <tr style={{ borderTop: "1px solid var(--border)", fontWeight: 800 }}>
@@ -189,8 +206,10 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
             </table>
           </div>
           <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 8 }}>
-            Debts aren't counted. Ahead is an estimate: deposits and chits as planned, policies at their expected return
-            (what cancelling would pay), bank balances kept as they are, nothing new added.{unconverted ? " Some amounts have no exchange rate yet, so they're left out of the totals." : ""}
+            Bank balances and debts aren't counted. Ahead is an estimate: deposits and chits as planned; when a chit ends its KSFE deposit renews itself, and a deposit that matures is put back at the same rate (see each row); policies at their expected return
+            (what cancelling would pay).{" "}
+            {keepSaving ? "Keep saving: after an RD or chit ends, the same amount goes in each month (a new RD, a new chit), earning the same."
+              : "As planned: the payments you've already committed to, then nothing new."}{unconverted ? " Some amounts have no exchange rate yet, so they're left out of the totals." : ""}
           </div>
         </div>
       </>
