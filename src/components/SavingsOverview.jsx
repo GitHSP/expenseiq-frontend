@@ -100,7 +100,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
               </> : <>
                 {v.chit_value && row("Chit value", shown(v.chit_value, v.currency))}
                 {row(`Paid until now (${v.payments_made} instalments)`, shown(v.paid_so_far, v.currency), true)}
-                {v.payments_left > 0 && row(`Still to pay (${v.payments_left} × about ${native(v.per_month, v.currency)})`, shown(v.still_to_pay, v.currency))}
+                {v.payments_left > 0 && row(`Still to pay (${v.payments_left} instalments, ${native(v.per_month, v.currency)}${v.last_instalment && parseFloat(v.last_instalment) > parseFloat(v.per_month) + 1 ? ` rising to ~${native(v.last_instalment, v.currency)}` : " each"})`, shown(v.still_to_pay, v.currency))}
                 {v.months_behind > 0 && row("Not logged yet", `${v.months_behind} month${v.months_behind === 1 ? "" : "s"}`)}
                 {v.prized ? <>
                   {row(`Prize received${v.prized_date ? ` (${monthYear(v.prized_date)})` : ""}`, v.prize_amount ? shown(v.prize_amount, v.currency) : "Yes")}
@@ -113,8 +113,12 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                      <span style={{ color: parseFloat(v.profit_at_end) >= 0 ? "#059669" : "#dc2626", fontWeight: 700 }}>
                        {shown(Math.abs(parseFloat(v.profit_at_end)), v.currency)}
                        {v.profit_pct !== null && v.profit_pct !== undefined ? ` (${parseFloat(v.profit_pct) >= 0 ? "+" : ""}${parseFloat(v.profit_pct)}%)` : ""}</span>)}
+                {v.yearly_return !== null && v.yearly_return !== undefined &&
+                  row("Expected return", <b style={{ color: parseFloat(v.yearly_return) >= 0 ? "#059669" : "#dc2626" }}>{parseFloat(v.yearly_return)}% a year</b>)}
                 {v.profit_pct !== null && v.profit_pct !== undefined && (
-                  <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 2 }}>% of everything paid in over the whole chit</div>
+                  <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 4 }}>
+                    Profit % is of everything paid in over the whole chit. The yearly return also counts when each rupee went in and came back.
+                  </div>
                 )}
               </>}
             </div>

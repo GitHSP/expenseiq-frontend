@@ -603,7 +603,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
     sub = [`${m(inv.chit_value)} chit`, `${inv.months} months`, inv.prized ? "Prized" : "Not prized yet"];
     stats = [
       { label: "Paid so far", value: m(s.paid_so_far), sub: `${s.payments_made} of ${inv.months} months` },
-      { label: "Still to pay", value: m(s.still_to_pay), sub: `${s.payments_left} more at ~${m(s.per_month_estimate)}` },
+      { label: "Still to pay", value: m(s.still_to_pay), sub: `${s.payments_left} more, ~${m(s.per_month_estimate)}${s.last_instalment && num(s.last_instalment) > num(s.per_month_estimate) + 1 ? ` rising to ~${m(s.last_instalment)}` : " each"}` },
       { label: "Ends", value: dateLabel(s.end_date), sub: `${monthsLabel(s.months_left)} left` },
     ];
     if (inv.prized) {
@@ -613,7 +613,8 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
         sub: `+${m(s.deposit_interest_so_far)} interest so far`, color: "#059669" });
     }
     stats.push({ label: inv.prized ? "Net result" : "Gain if taken last", value: m(s.net_result),
-                 sub: "received + interest − all payments", color: num(s.net_result) >= 0 ? "#059669" : "#e11d48" });
+                 sub: `received + interest − all payments${s.yearly_return !== null && s.yearly_return !== undefined ? ` · ${s.yearly_return}% a year` : ""}`,
+                 color: num(s.net_result) >= 0 ? "#059669" : "#e11d48" });
   }
 
   return (
