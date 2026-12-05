@@ -96,7 +96,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                 {row("Interest so far", shown(v.interest_so_far, v.currency))}
                 {row("Worth now", shown(v.value_now, v.currency), true)}
                 {v.maturity && row(`At maturity${v.rate ? ` (${parseFloat(v.rate)}%)` : ""}`, shown(v.maturity, v.currency), true)}
-                {v.interest_at_maturity && row("Interest by then", shown(v.interest_at_maturity, v.currency))}
+                {v.interest_at_maturity && row("Interest by then", `${shown(v.interest_at_maturity, v.currency)}${v.interest_pct ? ` (+${parseFloat(v.interest_pct)}%)` : ""}`)}
               </> : <>
                 {v.chit_value && row("Chit value", shown(v.chit_value, v.currency))}
                 {row(`Paid until now (${v.payments_made} instalments)`, shown(v.paid_so_far, v.currency), true)}
@@ -111,7 +111,11 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                 {v.end_date && row("Ends", `${monthYear(v.end_date)}${v.payments_left > 0 ? ` · ${v.payments_left} instalment${v.payments_left === 1 ? "" : "s"} left` : ""}`)}
                 {row(parseFloat(v.profit_at_end) >= 0 ? "Profit at the end" : "Loss at the end",
                      <span style={{ color: parseFloat(v.profit_at_end) >= 0 ? "#059669" : "#dc2626", fontWeight: 700 }}>
-                       {shown(Math.abs(parseFloat(v.profit_at_end)), v.currency)}</span>)}
+                       {shown(Math.abs(parseFloat(v.profit_at_end)), v.currency)}
+                       {v.profit_pct !== null && v.profit_pct !== undefined ? ` (${parseFloat(v.profit_pct) >= 0 ? "+" : ""}${parseFloat(v.profit_pct)}%)` : ""}</span>)}
+                {v.profit_pct !== null && v.profit_pct !== undefined && (
+                  <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 2 }}>% of everything paid in over the whole chit</div>
+                )}
               </>}
             </div>
           ))}
