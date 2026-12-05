@@ -110,11 +110,24 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
     const yearOf = k => new Date(`${w.dates[k]}T12:00:00`).getFullYear();
     const max = Math.max(totals.now, ...keys.map(k => totals[k]), 1);
     const cell = { padding: "7px 6px", textAlign: "right", whiteSpace: "nowrap" };
+    // Overall return: each item's return weighted by what it's worth now (bank balances aside).
+    const earning = w.items.filter(it => it.return_pct !== null && it.return_pct !== undefined && (toCad(it.now, it.currency) || 0) > 0);
+    const weight = earning.reduce((t, it) => t + toCad(it.now, it.currency), 0);
+    const overall = weight > 0 ? earning.reduce((t, it) => t + parseFloat(it.return_pct) * toCad(it.now, it.currency), 0) / weight : null;
+    const pctText = v => `${v >= 0 ? "+" : ""}${(Math.round(v * 10) / 10).toFixed(1)}%`;
+    const pctColor = v => (v > 0 ? "#059669" : v < 0 ? "#dc2626" : "var(--muted2)");
     return (
       <>
         <div style={eyebrow}>What you own</div>
         <div className="card" style={{ marginBottom: 12, background: "linear-gradient(135deg, rgba(5,150,105,0.10), rgba(0,112,243,0.08))" }}>
-          <div style={{ fontSize: 12, color: "var(--muted2)" }}>Worth now, debts not counted</div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+            <div style={{ fontSize: 12, color: "var(--muted2)" }}>Worth now, debts not counted</div>
+            {overall !== null && (
+              <div style={{ fontSize: 12, color: "var(--muted2)" }} title="Each item's return a year, weighted by what it's worth now. Bank balances aren't included.">
+                Overall return <b style={{ fontSize: 15, color: pctColor(overall) }}>{pctText(overall)}</b> a year
+              </div>
+            )}
+          </div>
           <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: "-0.5px", color: "#059669", lineHeight: 1.15 }}>
             {fmt(totals.now)}{unconverted ? " +" : ""}
           </div>
@@ -145,7 +158,7 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr style={{ color: "var(--muted2)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.4px" }}>
-                  <th style={{ ...cell, textAlign: "left" }}></th><th style={cell}>Now</th>
+                  <th style={{ ...cell, textAlign: "left" }}></th><th style={cell}>Return a year</th><th style={cell}>Now</th>
                   {keys.map(k => <th key={k} style={cell}>{yearOf(k)}</th>)}
                 </tr>
               </thead>
@@ -156,12 +169,19 @@ export default function SavingsOverview({ fmt, getRate = c => (c === "CAD" ? 1 :
                       <div style={{ fontWeight: 600 }}>{it.name}</div>
                       {it.note && <div style={{ fontSize: 11, color: "var(--muted2)" }}>{it.note}</div>}
                     </td>
+                    <td style={cell} title={it.return_basis || undefined}>
+                      {it.return_pct !== null && it.return_pct !== undefined
+                        ? <b style={{ color: pctColor(parseFloat(it.return_pct)) }}>{pctText(parseFloat(it.return_pct))}</b>
+                        : <span style={{ color: "var(--muted2)" }}>—</span>}
+                      {it.return_basis && <div style={{ fontSize: 10, color: "var(--muted2)", whiteSpace: "normal", maxWidth: 130, marginLeft: "auto" }}>{it.return_basis}</div>}
+                    </td>
                     <td style={{ ...cell, fontWeight: 600 }}>{shown(it.now, it.currency)}</td>
                     {keys.map(k => <td key={k} style={cell}>{it.at[k] === null ? "—" : shown(it.at[k], it.currency)}</td>)}
                   </tr>
                 ))}
                 <tr style={{ borderTop: "1px solid var(--border)", fontWeight: 800 }}>
                   <td style={{ ...cell, textAlign: "left" }}>Total</td>
+                  <td style={{ ...cell, color: overall !== null ? pctColor(overall) : undefined }}>{overall !== null ? pctText(overall) : ""}</td>
                   <td style={{ ...cell, color: "#059669" }}>{fmt(totals.now)}</td>
                   {keys.map(k => <td key={k} style={cell}>{fmt(totals[k])}</td>)}
                 </tr>

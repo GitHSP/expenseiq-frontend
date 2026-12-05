@@ -117,13 +117,25 @@ export default function PolicyPlan({ inv, m, onSaved }) {
       {/* ── Where it stands ── */}
       <div style={section}>Where it stands</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
-        <Tile label="Paid so far" value={m(t.paid)} sub={`${m(p.premium)} a month · year ${p.policy_year} of the policy`} />
-        {t.fund !== null
-          ? <Tile label="Fund value" value={m(t.fund)} color="#059669" sub={`on ${dateLabel(t.fund_date)} · ${num(t.gain) >= 0 ? "+" : "−"}${m(Math.abs(t.gain))} vs ${m(t.paid_by_fund_date)} paid by then`} />
-          : <Tile label="Fund value" value="—" sub="Starts with the first statement" />}
-        <Tile label="If cancelled now" value={t.surrender_value !== null ? m(t.surrender_value) : "—"}
-          color={t.surrender_value > 0 ? "var(--text)" : "var(--neg-text)"}
-          sub={t.surrender_charge > 0 ? `${m(t.surrender_charge)} surrender charge this year` : "No surrender charge"} />
+        {(() => {
+          // No statement yet: the fund estimated from the premiums paid.
+          const e = t.fund === null ? p.estimate : null;
+          const paid = e && e.from_bank ? e.paid : t.paid;
+          const cancel = t.surrender_value !== null ? t.surrender_value : e ? e.surrender_value : null;
+          return <>
+            <Tile label="Paid so far" value={m(paid)}
+              sub={e && e.from_bank ? `${e.premiums_found} premium${e.premiums_found === 1 ? "" : "s"} found in your bank statements`
+                : `${m(p.premium)} a month · year ${p.policy_year} of the policy`} />
+            {t.fund !== null
+              ? <Tile label="Fund value" value={m(t.fund)} color="#059669" sub={`on ${dateLabel(t.fund_date)} · ${num(t.gain) >= 0 ? "+" : "−"}${m(Math.abs(t.gain))} vs ${m(t.paid_by_fund_date)} paid by then`} />
+              : e ? <Tile label="Fund value (estimate)" value={`~${m(e.fund)}`} color="#059669"
+                  sub={`from ${e.from_bank ? `the ${e.premiums_found} premium${e.premiums_found === 1 ? "" : "s"} paid` : "the premiums due"}, less tax, cover and riders, at ${e.rate}% a year. Your first statement replaces it.`} />
+              : <Tile label="Fund value" value="—" sub="Starts with the first statement" />}
+            <Tile label={`If cancelled now${t.fund === null && e ? " (estimate)" : ""}`} value={cancel !== null ? m(cancel) : "—"}
+              color={cancel > 0 ? "var(--text)" : "var(--neg-text)"}
+              sub={t.surrender_charge > 0 ? `${m(t.surrender_charge)} surrender charge this year` : "No surrender charge"} />
+          </>;
+        })()}
         {t.surrender_free_from && (
           <Tile label="Surrender charges end" value={dateLabel(t.surrender_free_from)} sub="after that, the fund is all yours" />
         )}
