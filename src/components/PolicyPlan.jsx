@@ -129,6 +129,86 @@ export default function PolicyPlan({ inv, m, onSaved }) {
         )}
       </div>
 
+      {/* ── Since the start, to the last statement ── */}
+      {p.since_start && (() => {
+        const s = p.since_start;
+        const est = s.estimated_years.length > 0;
+        const r = (label, value, opts = {}) => (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13, padding: "5px 0",
+                        borderTop: opts.top ? "1px solid var(--border)" : "1px solid var(--subtle2)", fontWeight: opts.bold ? 700 : 400 }}>
+            <span style={{ color: opts.bold ? "var(--text)" : "var(--muted)" }}>{label}</span>
+            <span style={{ color: opts.color, whiteSpace: "nowrap" }}>{value}</span>
+          </div>
+        );
+        const sign = v => `${num(v) >= 0 ? "+" : "−"}${m(Math.abs(v))}`;
+        const tone = v => (num(v) >= 0 ? "#059669" : "var(--neg-text)");
+        return (
+          <>
+            <div style={section}>Since you started (to {dateLabel(s.fund_date)})</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, marginBottom: 10 }}>
+              <Tile label="Return so far" value={s.yearly_return !== null ? `${s.yearly_return}% a year` : "—"} color={tone(s.yearly_return)}
+                sub={`${sign(s.gain)} (${s.gain_pct}%) on ${m(s.premiums)} paid`} />
+              <Tile label="Fund grew" value={sign(s.growth)} color={tone(s.growth)}
+                sub={s.growth_pct !== null ? `${s.growth_pct}% on the ${m(s.invested)} invested` : null} />
+            </div>
+            {r("Premiums paid", m(s.premiums))}
+            {r("Premium tax", `−${m(s.tax)}`, { color: "var(--neg-text)" })}
+            {r(`Cost of insurance (the cover)${est ? "*" : ""}`, `−${m(s.cover)}`, { color: "var(--neg-text)" })}
+            {r("Policy fee", `−${m(s.policy_fee)}`, { color: "var(--neg-text)" })}
+            {r("Went into the fund", m(s.invested), { bold: true, top: true })}
+            {r(`Growth${est ? "*" : ""}`, sign(s.growth), { color: tone(s.growth) })}
+            {r("Fund now", m(s.fund), { bold: true, top: true, color: "#059669" })}
+            <div style={{ fontSize: 11, color: "var(--faint2)", marginTop: 6 }}>
+              The return counts each premium from the day it was paid. The fund is still below what you've paid because the cover, fee and tax come out first.
+              {est && ` *The years without a yearly statement (from ${s.estimated_years.map(dateLabel).join(", ")}) have their cover cost worked out from the contract's rates; growth is what balances the fund.`}
+            </div>
+          </>
+        );
+      })()}
+
+      {/* ── The last yearly statement, taken apart ── */}
+      {p.last_statement && (() => {
+        const s = p.last_statement;
+        const line = (label, value, opts = {}) => (
+          <tr style={{ borderTop: opts.top ? "1px solid var(--border)" : "1px solid var(--subtle2)" }}>
+            <td style={{ ...cell, textAlign: "left", fontWeight: opts.bold ? 700 : 400, color: opts.muted ? "var(--muted)" : "var(--text)", whiteSpace: "normal" }}>{label}</td>
+            <td style={{ ...cell, fontWeight: opts.bold ? 700 : 500, color: opts.color }}>{value[0]}</td>
+            <td style={{ ...cell, color: opts.color || "var(--muted)", fontWeight: opts.bold ? 700 : 400 }}>{value[1]}</td>
+          </tr>
+        );
+        const neg = v => `−${m(v)}`;
+        const pm = s.per_month;
+        return (
+          <>
+            <div style={section}>Last statement ({dateLabel(s.from)} – {dateLabel(s.to)})</div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                <thead>
+                  <tr style={{ color: "var(--muted)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.4px" }}>
+                    <th style={{ ...cell, textAlign: "left" }}></th><th style={cell}>The year</th><th style={cell}>A month</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {line("Premiums paid", [m(s.premiums), m(pm.premium)])}
+                  {line("Premium tax", [neg(s.tax), neg(pm.tax)], { color: "var(--neg-text)" })}
+                  {line("Cost of insurance (the cover)", [neg(s.cover), neg(pm.cover)], { color: "var(--neg-text)" })}
+                  {line("Policy fee", [neg(s.policy_fee), neg(pm.policy_fee)], { color: "var(--neg-text)" })}
+                  {line("Went into the fund", [m(s.invested), m(pm.invested)], { bold: true, top: true })}
+                  {s.growth !== null && line(`Growth on the fund${s.return_pct !== null ? ` (${s.return_pct}%)` : ""}`,
+                    [`${num(s.growth) >= 0 ? "+" : "−"}${m(Math.abs(s.growth))}`, ""], { color: num(s.growth) >= 0 ? "#059669" : "var(--neg-text)" })}
+                  {s.fund_end !== null && line("Fund", [`${m(s.fund_start)} → ${m(s.fund_end)}`, s.fund_up !== null ? `${num(s.fund_up) >= 0 ? "+" : "−"}${m(Math.abs(s.fund_up))}` : ""],
+                    { bold: true, top: true, color: "#059669" })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ fontSize: 11, color: "var(--faint2)", marginTop: 6 }}>
+              Of every {m(pm.premium)}, about {m(pm.invested)} ({Math.round(num(s.invested) / num(s.premiums) * 100)}%) is invested; the rest pays for the cover, the fee and the tax.
+              The statement lists the cover and the policy fee together; the fee ({m(pm.policy_fee)} a month) is from the contract.
+            </div>
+          </>
+        );
+      })()}
+
       {/* ── Ahead ── */}
       <div style={section}>What it's heading for</div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
@@ -314,6 +394,34 @@ export default function PolicyPlan({ inv, m, onSaved }) {
       )}
 
       {/* ── Cost of the cover ── */}
+      {(p.cover_rates || []).length > 0 && (
+        <>
+          <div style={section}>How the cover's cost rises</div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr style={{ color: "var(--muted)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.4px" }}>
+                  <th style={{ ...cell, textAlign: "left" }}>From</th><th style={cell}>Age</th>
+                  <th style={cell}>Rate per $1,000 a year</th><th style={cell}>About a month</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.cover_rates.map((c, i) => (
+                  <tr key={c.age} style={{ borderTop: "1px solid var(--subtle2)", background: i === 0 ? "var(--subtle)" : undefined }}>
+                    <td style={{ ...cell, textAlign: "left", color: "var(--muted)" }}>{i === 0 ? "Now" : dateLabel(c.from)}</td>
+                    <td style={cell}>{c.age}</td>
+                    <td style={cell}>${c.rate.toFixed(2)}</td>
+                    <td style={{ ...cell, fontWeight: 600, color: "var(--neg-text)" }}>{m(c.per_month)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 11, color: "var(--faint2)", marginTop: 6 }}>
+            The insurer's guaranteed rates, charged on the cover less the fund. "About a month" uses today's fund; as the fund grows the cost comes out lower. The policy fee is on top.
+          </div>
+        </>
+      )}
       <div style={section}>What the cover costs a year</div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {p.insurance_cost.map(c => (
