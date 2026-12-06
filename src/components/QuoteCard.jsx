@@ -47,6 +47,9 @@ const QUOTES = [
   "Progress, not perfection. Just better than yesterday.",
 ];
 
+// Five lines to say to yourself each morning (Dr. A.P.J. Abdul Kalam).
+const LINES = ["I am the best.", "I can do it.", "God is always with me.", "I am a winner.", "Today is my day."];
+
 function dayOfYear() {
   const now = new Date();
   return Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
@@ -70,6 +73,15 @@ export default function QuoteCard({ expenses = [], fmt }) {
                                    background: "linear-gradient(135deg, var(--accent-bg), transparent 70%)" }}>
       <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.4, letterSpacing: "-0.2px" }}>
         “{QUOTES[i]}”
+      </div>
+      <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+          Say these to yourself {now.getHours() < 12 ? "this morning" : "every morning"}
+        </div>
+        <ol style={{ margin: "6px 0 0", paddingLeft: 20, fontSize: 15, fontWeight: 600, lineHeight: 1.6 }}>
+          {LINES.map(l => <li key={l}>{l}</li>)}
+        </ol>
+        <div style={{ fontSize: 12, color: "var(--muted)", fontStyle: "italic", marginTop: 2 }}>— Dr. A.P.J. Abdul Kalam</div>
       </div>
       {(nowSpent > 0 || lastSpent > 0) && fmt && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "var(--muted)" }}>
