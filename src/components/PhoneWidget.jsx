@@ -5,49 +5,96 @@ import { WIDGET_URL, widgetAPI } from "../utils/api";
 // Scriptable app. Glacier makes a private key that can only read the widget's
 // numbers; the script below (with the key in it) is pasted into Scriptable.
 
-const SCRIPT = `// Glacier home-screen widget (for the Scriptable app)
+const SCRIPT = `// Glacier home-screen widget (for the Scriptable app).
+// It draws what Glacier sends, so the look updates without pasting this again.
 const KEY = "__KEY__";
 const API = "__API__";
 const APP = "__APP__";
+
+const C = { bg1: "#0b1220", bg2: "#16213a", text: "#f1f5f9", muted: "#8b9bb4", faint: "#2a3754",
+            accent: "#7dd3fc", pos: "#4ade80", neg: "#f1f5f9", bad: "#f87171" };
+const tone = t => new Color(C[t] || C.text);
+const family = config.widgetFamily || "large";
+const compact = family === "small";
+
+const w = new ListWidget();
+const g = new LinearGradient();
+g.colors = [new Color(C.bg1), new Color(C.bg2)];
+g.locations = [0, 1];
+w.backgroundGradient = g;
+w.url = APP;
+w.setPadding(14, 16, 12, 16);
+
+function text(stack, s, pts, color, weight) {
+  const t = stack.addText(String(s));
+  t.font = weight === "bold" ? Font.boldSystemFont(pts) : weight === "semi" ? Font.semiboldSystemFont(pts)
+         : weight === "round" ? Font.boldRoundedSystemFont(pts) : Font.systemFont(pts);
+  t.textColor = color;
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.6;
+  return t;
+}
+
+const parts = {
+  head(p) {
+    const h = w.addStack(); h.centerAlignContent();
+    text(h, p.left, 10, tone("accent"), "bold");
+    h.addSpacer();
+    text(h, p.right, 10, tone("muted"), "semi");
+    w.addSpacer(compact ? 6 : 8);
+  },
+  kpis(p) {
+    const row = w.addStack(); row.topAlignContent();
+    p.items.forEach((k, i) => {
+      if (i) row.addSpacer(14);
+      const col = row.addStack(); col.layoutVertically();
+      text(col, k.label.toUpperCase(), 9, tone("muted"), "semi");
+      col.addSpacer(1);
+      text(col, k.value, i === 0 && !compact ? 26 : compact ? 24 : 20, k.tone === "pos" ? tone("pos") : tone("text"), "round");
+      if (k.note) text(col, k.note, 10, tone(k.tone === "bad" ? "bad" : k.tone === "pos" ? "pos" : "muted"), k.tone === "bad" ? "semi" : null);
+      if (i < p.items.length - 1) row.addSpacer();
+    });
+    w.addSpacer(6);
+  },
+  divider() {
+    const d = w.addStack(); d.backgroundColor = tone("faint"); d.size = new Size(0, 1);
+    const fill = d.addStack(); fill.addSpacer();
+    w.addSpacer(6);
+  },
+  section(p) { text(w, p.text, 9, tone("muted"), "semi"); w.addSpacer(4); },
+  row(p) {
+    const r = w.addStack(); r.centerAlignContent();
+    const dot = r.addStack(); dot.size = new Size(6, 6); dot.cornerRadius = 3;
+    dot.backgroundColor = p.tone === "pos" ? tone("pos") : p.tone === "muted" ? tone("faint") : tone("muted");
+    r.addSpacer(7);
+    text(r, p.left, compact ? 11 : 12, p.tone === "muted" ? tone("muted") : tone("text"), "semi");
+    r.addSpacer();
+    if (p.mid && !compact) { const m = text(r, p.mid, 11, tone("muted")); r.addSpacer(10); }
+    if (p.right) text(r, p.right, 12, p.tone === "pos" ? tone("pos") : tone("text"), "semi");
+    w.addSpacer(compact ? 3 : 5);
+  },
+  spacer() { w.addSpacer(); },
+  foot(p) {
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    w.addSpacer(2);
+    text(w, p.text.replace("{time}", time), 9, tone("muted"));
+  },
+};
 
 const req = new Request(API);
 req.headers = { "X-Widget-Key": KEY };
 let d;
 try { d = await req.loadJSON(); } catch (e) { d = { error: "Can't reach Glacier right now." }; }
 
-const money = v => (Number(v) < 0 ? "-$" : "$") + Math.round(Math.abs(Number(v))).toLocaleString("en-CA");
-const when = n => n === 0 ? "Today" : n === 1 ? "Tomorrow" : "In " + n + " days";
-const size = config.widgetFamily || "medium";
-
-const w = new ListWidget();
-w.backgroundColor = new Color("#0f172a");
-w.url = APP;
-w.setPadding(14, 14, 14, 14);
-function line(text, pts, color, bold) {
-  const t = w.addText(text);
-  t.font = bold ? Font.boldSystemFont(pts) : Font.systemFont(pts);
-  t.textColor = new Color(color);
-  t.lineLimit = 1;
-  t.minimumScaleFactor = 0.7;
-  return t;
-}
-
-if (d.error) {
-  line("Glacier", 13, "#93c5fd", true);
-  line(d.error, 12, "#fca5a5");
+if (d.error || !d.view) {
+  parts.head({ left: "GLACIER", right: "" });
+  text(w, d.error || "Update the script from Glacier → Profile → Widget.", 12, tone("bad"), "semi");
 } else {
-  line("GLACIER", 10, "#93c5fd", true);
-  line(money(d.balance.now), size === "small" ? 24 : 28, "#ffffff", true);
-  line("Balance now · lowest " + money(d.balance.lowest), 11, Number(d.balance.lowest) < 0 ? "#fca5a5" : "#94a3b8");
-  w.addSpacer(6);
-  if (d.payday) line((d.payday.days === 0 ? "Payday today" : "Payday " + when(d.payday.days).toLowerCase()) + " · " + money(d.payday.amount), 12, "#86efac", true);
-  const bills = size === "small" ? d.bills.slice(0, 1) : d.bills.slice(0, size === "large" ? 3 : 2);
-  for (const b of bills) line(when(b.days) + " · " + b.label + " " + money(b.amount), 11, "#e2e8f0");
-  w.addSpacer();
-  line("Spent " + money(d.spent.month) + " this month (" + money(d.spent.last_month_so_far) + " by now last month)", 10, "#94a3b8");
+  for (const p of d.view[family] || d.view.medium) (parts[p.t] || (() => {}))(p);
 }
 w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
-if (config.runsInWidget) Script.setWidget(w); else await w.presentMedium();
+if (config.runsInWidget) Script.setWidget(w); else await w.presentLarge();
 Script.complete();
 `;
 
@@ -104,7 +151,7 @@ export default function PhoneWidget() {
             <li>Install <strong>Scriptable</strong> from the App Store (free).</li>
             <li>Copy the script below. This is the only time the key is shown.</li>
             <li>In Scriptable, tap <strong>+</strong>, paste, and name it <em>Glacier</em>.</li>
-            <li>On the home screen, hold → <strong>Edit</strong> → <strong>Add Widget</strong> → Scriptable → medium size.</li>
+            <li>On the home screen, hold → <strong>Edit</strong> → <strong>Add Widget</strong> → Scriptable → any size (large shows the most).</li>
             <li>Hold the new widget → <strong>Edit Widget</strong> → Script: <em>Glacier</em>.</li>
           </ol>
           <button className="btn-primary" onClick={copy} style={{ padding: "10px 20px", marginBottom: 10 }}>Copy script</button>
