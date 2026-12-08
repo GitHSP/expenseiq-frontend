@@ -430,6 +430,14 @@ export const backupAPI = {
   },
 };
 
+// The phone widget: a read-only key, made and turned off from Profile.
+export const WIDGET_URL = `${FP_URL}/widget/`;
+export const widgetAPI = {
+  status: async () => handleResponse(await authFetch(`${FP_URL}/widget/key/`, { headers: getHeaders(true) })),
+  create: async () => handleResponse(await authFetch(`${FP_URL}/widget/key/`, { method: "POST", headers: getHeaders(true) })),
+  remove: async () => handleResponse(await authFetch(`${FP_URL}/widget/key/`, { method: "DELETE", headers: getHeaders(true) })),
+};
+
 // Admin only: users and the pages each can open.
 export const adminAPI = {
   users: async () => handleResponse(await authFetch(`${FP_URL}/admin/users/`, { headers: getHeaders(true) })),

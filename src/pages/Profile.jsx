@@ -2,6 +2,7 @@ import { useState } from "react";
 import { authAPI, backupAPI }  from "../utils/api";
 import Icon, { IconLabel } from "../components/Icon";
 import SecurityTab from "../components/SecurityTab";
+import PhoneWidget from "../components/PhoneWidget";
 
 // Backup: everything in one file, emailed every Sunday, or downloaded now.
 function BackupTab() {
@@ -137,6 +138,7 @@ export default function Profile({ user, onLogout, onLogoutEverywhere }) {
           { id:"password", label:"Password", icon:"lock"    },
           { id:"security", label:"Security", icon:"shield-check" },
           { id:"backup",   label:"Backup",   icon:"download" },
+          { id:"widget",   label:"Widget",   icon:"smartphone" },
           { id:"danger",   label:"Danger",   icon:"warning" },
         ].map(t => (
           <button
@@ -268,6 +270,7 @@ export default function Profile({ user, onLogout, onLogoutEverywhere }) {
       {tab === "security" && <SecurityTab />}
 
       {tab === "backup" && <BackupTab />}
+      {tab === "widget" && <PhoneWidget />}
 
       {/* Danger zone tab */}
       {tab === "danger" && (
