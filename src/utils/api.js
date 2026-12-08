@@ -436,6 +436,9 @@ export const adminAPI = {
   setPages: async (id, pages) => handleResponse(await authFetch(`${FP_URL}/admin/users/${id}/`, {
     method: "PATCH", headers: getHeaders(true), body: JSON.stringify({ pages }),
   })),
+  setEmails: async (id, emails) => handleResponse(await authFetch(`${FP_URL}/admin/users/${id}/`, {
+    method: "PATCH", headers: getHeaders(true), body: JSON.stringify({ emails }),
+  })),
 };
 
 // Citizenship record: trips, time before PR, addresses, work and study.

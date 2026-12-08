@@ -11,7 +11,45 @@ const LABELS = {
   accounts: "Accounts", investments: "Invest", activity: "Activity", citizen: "Citizenship", aurora: "Aurora (AI)",
 };
 
-function UserRow({ u, pages, onSave }) {
+const EMAIL_LABELS = {
+  reminders: ["Payments due", "each morning, when something is due in the next 3 days"],
+  all_clear: ["All clear", "on quiet mornings: nothing due, and what's next"],
+  weekly: ["Weekly summary", "Sundays: spending and what's coming"],
+  evening: ["Plan tomorrow", "each evening, from My day"],
+  backup: ["Weekly backup", "Sundays: all their data as a file"],
+};
+
+function EmailSwitches({ u, kinds, onEmails }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  async function flip(k) {
+    setBusy(k); setErr("");
+    try { await onEmails(u.id, { [k]: !u.emails[k] }); }
+    catch (e) { setErr(e.message || "Couldn't save."); }
+    finally { setBusy(""); }
+  }
+  const on = kinds.filter(k => u.emails?.[k]).length;
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+        Emails · {on} of {kinds.length} on
+      </div>
+      {kinds.map(k => (
+        <label key={k} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", cursor: "pointer" }}>
+          <input type="checkbox" checked={!!u.emails?.[k]} disabled={!!busy} onChange={() => flip(k)}
+            style={{ width: 18, height: 18, accentColor: "var(--accent)", flexShrink: 0 }} />
+          <span style={{ fontSize: 14 }}>
+            <strong>{(EMAIL_LABELS[k] || [k])[0]}</strong>
+            <span style={{ color: "var(--muted)", fontSize: 12 }}> · {(EMAIL_LABELS[k] || [k, ""])[1]}</span>
+          </span>
+        </label>
+      ))}
+      {err && <div style={{ fontSize: 12, color: "var(--neg-text)" }}>{err}</div>}
+    </div>
+  );
+}
+
+function UserRow({ u, pages, kinds, onSave, onEmails }) {
   const all = u.pages === null;
   const [chosen, setChosen] = useState(() => new Set(all ? pages : u.pages));
   const [busy, setBusy] = useState(false);
@@ -61,6 +99,7 @@ function UserRow({ u, pages, onSave }) {
           </div>
         </>
       )}
+      {kinds && <EmailSwitches u={u} kinds={kinds} onEmails={onEmails} />}
     </div>
   );
 }
@@ -75,6 +114,11 @@ export default function AdminUsers() {
     setData(d => ({ ...d, users: d.users.map(u => (u.id === id ? updated : u)) }));
   }
 
+  async function saveEmails(id, emails) {
+    const updated = await adminAPI.setEmails(id, emails);
+    setData(d => ({ ...d, users: d.users.map(u => (u.id === id ? updated : u)) }));
+  }
+
   return (
     <div style={{ maxWidth: 760, margin: "0 auto" }}>
       <div className="page-head">
@@ -83,12 +127,13 @@ export default function AdminUsers() {
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
             Choose the pages each person can open. New people get Dashboard, Expenses, Planner and Analytics, with Aurora
             off until you allow it. Profile is always there. Changes show the next time they open Glacier.
+            Under each person, tick the emails they get. Account emails (password reset, sign-in codes) always go.
           </div>
         </div>
       </div>
       {err && <div style={{ color: "var(--neg-text)" }}>{err}</div>}
       {!data && !err && <div style={{ color: "var(--muted)" }}>Loading...</div>}
-      {data && data.users.map(u => <UserRow key={u.id} u={u} pages={data.pages} onSave={save} />)}
+      {data && data.users.map(u => <UserRow key={u.id} u={u} pages={data.pages} kinds={data.emails} onSave={save} onEmails={saveEmails} />)}
     </div>
   );
 }
