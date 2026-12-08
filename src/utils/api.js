@@ -768,6 +768,16 @@ export const financialPlannerAPI = {
 // ─────────────────────────────────────────────
 // Stateless proxy — sends the full message history the frontend owns
 // (from IndexedDB) on every call; the backend never stores it.
+// The exchange rates the app has loaded (CAD base), so Aurora quotes the same ones.
+function appRates() {
+  try {
+    const rates = JSON.parse(localStorage.getItem("expenseiq_rates") || "null");
+    const time = parseInt(localStorage.getItem("expenseiq_rates_time") || "0", 10);
+    if (!rates || typeof rates !== "object") return {};
+    return { rates, ...(time ? { rates_time: new Date(time).toISOString() } : {}) };
+  } catch { return {}; }
+}
+
 export const assistantAPI = {
   // What Aurora would flag right now (price rises, fees, cards near limit...).
   alerts: async () => handleResponse(await authFetch(`${BASE_URL}/assistant/alerts/`, { headers: getHeaders(true) })),
@@ -781,7 +791,8 @@ export const assistantAPI = {
   chat: async (messages, { forceAi = false, requestId, signal } = {}) => {
     const res = await authFetch(`${BASE_URL}/assistant/chat/`, {
       method: "POST", headers: getHeaders(true), signal,
-      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}), ...(requestId ? { request_id: requestId } : {}) }),
+      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}), ...(requestId ? { request_id: requestId } : {}),
+                             ...appRates() }),
     });
     return handleResponse(res);
   },
