@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "../components/Icon";
-import { citizenAPI, dayAPI } from "../utils/api";
+import { citizenAPI, dayAPI, wellAPI } from "../utils/api";
 import { niceDate } from "./Citizenship";
 import QuoteCard from "../components/QuoteCard";
+import WellPlanCard from "../components/WellPlanCard";
+import { DayHero, Section, TodayRead } from "../components/DayBriefing";
 import { FocusBar, MoneyToday, SmokeCard, startFocus } from "../components/DayExtras";
 
 // My day: tomorrow's plan in time slots (built around work), today's slots to
@@ -14,7 +16,6 @@ const KIND_COLOR = { routine: "var(--muted)", work: "#0070f3", goal: "var(--acce
 const input = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, padding: "8px 10px",
                 fontSize: 16, color: "var(--text)", fontFamily: "inherit", boxSizing: "border-box", minWidth: 0, maxWidth: "100%" };
 const field = { display: "block", minWidth: 0, fontSize: 12, color: "var(--muted)" };
-const head = { fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.6px", margin: "22px 2px 8px" };
 const mins = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
@@ -32,20 +33,40 @@ function Prompt({ icon, title, sub, action, onClick }) {
 }
 
 // ── Slots ──
-function Slots({ plan, run }) {
+// A timeline: time on the left, a rail with a dot per slot, the slot happening
+// now highlighted. `now` is "HH:MM" for today, null for tomorrow.
+function Slots({ plan, run, now }) {
   if (!plan) return null;
   return (
-    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-      {plan.slots.map((s, i) => (
-        <label key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", cursor: "pointer",
-                                   borderTop: i ? "1px solid var(--border)" : "none", opacity: s.done ? 0.55 : 1 }}>
-          <input type="checkbox" checked={s.done} style={{ width: 20, height: 20, accentColor: "var(--accent)", flexShrink: 0 }}
-            onChange={() => run(() => dayAPI.updateSlot(s.id, { done: !s.done }))} />
-          <span style={{ width: 94, fontSize: 13, fontWeight: 600, color: "var(--muted)", flexShrink: 0 }}>{s.start}–{s.end}</span>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, textDecoration: s.done ? "line-through" : "none" }}>
-            {s.title}
-            {s.focused_minutes > 0 && <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "var(--muted)" }}>{mins(s.focused_minutes)} focused</span>}
+    <div className="card" style={{ padding: "6px 0", overflow: "hidden", borderRadius: 18 }}>
+      {plan.slots.map((s, i) => {
+        const isNow = now && !s.done && s.start <= now && now < s.end;
+        const past = now && !s.done && s.end <= now && s.end > s.start;
+        const color = KIND_COLOR[s.kind];
+        return (
+        <label key={s.id} style={{ display: "flex", alignItems: "stretch", gap: 0, padding: "0 14px 0 0", cursor: "pointer",
+                                   background: isNow ? "var(--accent-bg)" : "transparent", opacity: s.done ? 0.5 : past ? 0.75 : 1 }}>
+          <span style={{ width: 62, flexShrink: 0, textAlign: "right", padding: "13px 10px 0 0", fontSize: 13, fontWeight: 700,
+                         fontVariantNumeric: "tabular-nums", color: isNow ? "var(--accent-text)" : "var(--muted)" }}>{s.start}</span>
+          <span style={{ width: 18, flexShrink: 0, position: "relative", display: "flex", justifyContent: "center" }}>
+            <span style={{ position: "absolute", top: i ? 0 : 18, bottom: i === plan.slots.length - 1 ? "calc(100% - 18px)" : 0, width: 2, background: "var(--border)" }} />
+            <span style={{ position: "relative", marginTop: 14, width: isNow ? 12 : 10, height: isNow ? 12 : 10, borderRadius: 6,
+                           background: s.done ? "var(--pos-text)" : isNow ? "var(--accent)" : "var(--card)",
+                           border: `2px solid ${s.done ? "var(--pos-text)" : isNow ? "var(--accent)" : color}`,
+                           boxShadow: isNow ? "0 0 0 4px var(--accent-bg)" : "none" }} />
           </span>
+          <span style={{ flex: 1, minWidth: 0, padding: "10px 0 10px 10px" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: 15, fontWeight: 650, textDecoration: s.done ? "line-through" : "none" }}>{s.title}</span>
+              {isNow && <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "0.8px", color: "var(--accent-ink, #fff)", background: "var(--accent)", borderRadius: 100, padding: "2px 7px" }}>NOW</span>}
+            </span>
+            <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 1 }}>
+              {s.start}–{s.end} · {s.kind === "work" ? "Work" : s.kind === "goal" ? "Goal" : s.kind === "task" ? "To do" : s.kind === "routine" ? "Routine" : "Other"}
+              {s.focused_minutes > 0 && ` · ${mins(s.focused_minutes)} focused`}
+            </span>
+          </span>
+          <input type="checkbox" checked={s.done} style={{ width: 22, height: 22, accentColor: "var(--accent)", flexShrink: 0, alignSelf: "center", marginLeft: 6 }}
+            onChange={() => run(() => dayAPI.updateSlot(s.id, { done: !s.done }))} aria-label={`Done: ${s.title}`} />
           {!s.done && ["goal", "task"].includes(s.kind) && (
             <button className="btn-ghost" aria-label={`Start a focus timer for ${s.title}`} title="Focus timer"
               style={{ padding: 8, minWidth: 40, minHeight: 40, color: "var(--accent-text)" }}
@@ -53,9 +74,9 @@ function Slots({ plan, run }) {
               <Icon name="play" size={16} />
             </button>
           )}
-          <span style={{ width: 8, height: 8, borderRadius: 4, background: KIND_COLOR[s.kind], flexShrink: 0 }} />
         </label>
-      ))}
+        );
+      })}
       {plan.unplaced.length > 0 && (
         <div style={{ padding: "10px 14px", fontSize: 12, color: "var(--warn-text)", borderTop: "1px solid var(--border)" }}>
           Didn't fit: {plan.unplaced.map(u => `${u.title} (${mins(u.minutes)})`).join(", ")}
@@ -144,7 +165,7 @@ function Goals({ goals, run }) {
   const [form, setForm] = useState(null);
   return (
     <>
-      <div style={head}>Goals</div>
+      <Section>Goals</Section>
       {goals.map(g => {
         const pct = g.week_target ? Math.min(100, Math.round(g.week_done / g.week_target * 100)) : 0;
         return (
@@ -269,9 +290,11 @@ export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
   const [tab, setTab] = useState("today");
   const [planning, setPlanning] = useState(null);       // a date being planned
   const [weekStart, setWeekStart] = useState(null);     // a week being edited
+  const [well, setWell] = useState(null);               // the 8-week plan (null: not allowed or not loaded)
 
   const load = useCallback(() => dayAPI.get().then(setData).catch(e => setErr(e.message || "Couldn't load My day.")), []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { wellAPI.get().then(setWell).catch(() => setWell(null)); }, []);
 
   const run = useCallback(async fn => {
     setErr("");
@@ -286,13 +309,9 @@ export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
   const plan = data.plans[tab];
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto" }}>
-      <div className="page-head"><h1 style={{ margin: 0, fontSize: 24 }}>My day</h1></div>
-      {onOpenCitizen && <CitizenCard onOpen={onOpenCitizen} />}
-      <QuoteCard expenses={expenses} fmt={fmt} />
+    <div style={{ maxWidth: 640, margin: "0 auto", paddingTop: 8 }}>
+      <DayHero data={data} well={well} />
       <FocusBar run={run} />
-      {data.smoke && <SmokeCard smoke={data.smoke} fmt={fmt} run={run} />}
-      <MoneyToday fmt={fmt} onOpen={onOpenMoney} />
 
       {data.prompts.set_week && !weekStart && (
         <Prompt icon="calendar" title="Set your working hours" sub="Glacier plans your days around them. It asks each Sunday."
@@ -304,22 +323,25 @@ export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
       )}
       {weekStart && <div style={{ marginBottom: 12 }}><Week key={weekStart} data={data} start={weekStart} onSaved={() => setWeekStart(null)} run={run} /></div>}
 
-      <div style={{ display: "flex", gap: 6, margin: "8px 0 10px" }}>
+      <Section right={
+        <span style={{ display: "flex", gap: 4 }}>
         {["today", "tomorrow"].map(t => (
           <button key={t} onClick={() => { setTab(t); setPlanning(null); }} aria-pressed={tab === t}
-            style={{ padding: "8px 16px", borderRadius: 100, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-                     border: `1px solid ${tab === t ? "var(--accent)" : "var(--border)"}`, minHeight: 40,
+            style={{ padding: "6px 12px", borderRadius: 100, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                     textTransform: "none", letterSpacing: "normal",
+                     border: `1px solid ${tab === t ? "var(--accent)" : "var(--border)"}`, minHeight: 34,
                      background: tab === t ? "var(--accent-bg)" : "transparent", color: tab === t ? "var(--accent-text)" : "var(--muted)" }}>
             {t === "today" ? "Today" : "Tomorrow"}
           </button>
         ))}
-      </div>
+        </span>
+      }>The day</Section>
 
       {planning === date ? (
         <PlanForm data={data} date={date} run={run} onDone={() => setPlanning(null)} />
       ) : plan ? (
         <>
-          <Slots plan={plan} run={run} />
+          <Slots plan={plan} run={run} now={tab === "today" ? data.now.slice(11, 16) : null} />
           <button className="btn-secondary" style={{ marginTop: 10, padding: "8px 14px", fontSize: 13 }} onClick={() => setPlanning(date)}>
             Change the plan
           </button>
@@ -332,9 +354,26 @@ export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
       )}
       {err && <div style={{ fontSize: 13, color: "var(--neg-text)", marginTop: 8 }}>{err}</div>}
 
+      {well && (
+        <>
+          <Section>Today's read</Section>
+          <TodayRead well={well} />
+          <Section>Your focus</Section>
+          <WellPlanCard well={well} setWell={setWell} onSmokeChange={load} />
+        </>
+      )}
+
+      <Section>Morning words</Section>
+      <QuoteCard expenses={expenses} fmt={fmt} />
+
+      <Section>Habits & money</Section>
+      {data.smoke && <SmokeCard smoke={data.smoke} fmt={fmt} run={run} />}
+      <MoneyToday fmt={fmt} onOpen={onOpenMoney} />
+      {onOpenCitizen && <CitizenCard onOpen={onOpenCitizen} />}
+
       <Goals goals={data.goals} run={run} />
 
-      <div style={head}>My week</div>
+      <Section>My week</Section>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <button className="btn-secondary" style={{ padding: "8px 14px", fontSize: 13 }} onClick={() => setWeekStart(data.week.start)}>This week's hours</button>
         <button className="btn-secondary" style={{ padding: "8px 14px", fontSize: 13 }} onClick={() => setWeekStart(data.next_week.start)}>Next week's hours</button>

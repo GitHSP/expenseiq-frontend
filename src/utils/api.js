@@ -461,6 +461,18 @@ export const citizenAPI = {
   remove: (kind, id) => citizen(`${kind}/${id}/`, "DELETE"),
 };
 
+// The private 8-week plan (My day).
+const well = async (path, method = "GET", body) => handleResponse(await authFetch(`${FP_URL}/well/${path}`, {
+  method, headers: getHeaders(true), ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+}));
+export const wellAPI = {
+  get: () => well(""),
+  start: (data) => well("", "POST", data),
+  end: () => well("", "DELETE"),
+  tick: (data) => well("tick/", "POST", data),
+  checkin: (data) => well("checkin/", "PUT", data),
+};
+
 export const dayAPI = {
   get: () => day(""),
   saveProfile: (data) => day("profile/", "PUT", data),
