@@ -16,11 +16,13 @@ function Transfer({ t, n, fmt }) {
       <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted2)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
         {n ? `Transfer ${n}` : "One transfer"}
       </div>
-      <div style={{ fontSize: 17, fontWeight: 800, margin: "4px 0 2px" }}>
-        {t.from_balance ? "Send now" : `Send ${day(t.send_on)}`}
+      <div style={{ fontSize: 17, fontWeight: 800, margin: "4px 0 2px", color: t.late ? "#d97706" : "var(--text)" }}>
+        {t.late || !t.send_on ? "Send today" : t.from_balance ? "Send now" : `Send ${day(t.send_on)}`}
       </div>
       <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 8 }}>
-        {t.from_balance ? `from your balance, before ${day(t.send_by)}` : `payday · arrives in time (send by ${day(t.send_by)})`}
+        {t.late ? `from your balance · due ${day(t.covers[0].due)}, so it may arrive a day or two late`
+          : t.from_balance ? `from your balance, before ${day(t.send_by)}`
+          : `payday · arrives in time (send by ${day(t.send_by)})`}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.3px" }}>{rupees(t.total_inr)}</span>
