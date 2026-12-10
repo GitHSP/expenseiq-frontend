@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import Icon from "./Icon";
 import { financialPlannerAPI } from "../utils/api";
 import { updatedAgo } from "./AvailableBalance";
+import IndiaTransfers from "./IndiaTransfers";
 
 // Planner → Cash flow: the bank balance day by day, so a tight week shows up
 // before it happens. The server works in CAD; this shows the app's currency.
@@ -104,6 +105,8 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
           </div>
         )}
       </div>
+
+      <IndiaTransfers fmt={fmt} getRate={getRate} />
 
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-title" style={{ marginBottom: 12 }}>Bank balance</div>
