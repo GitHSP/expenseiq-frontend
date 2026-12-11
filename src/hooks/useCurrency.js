@@ -27,6 +27,16 @@ export function useCurrency() {
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState(null);
 
+  // The rates saved on the server (the same ones the Planner, Aurora and the
+  // emergency fund use): the fallback when the rate sites can't be reached.
+  const serverRates = async () => {
+    try {
+      const { financialPlannerAPI } = await import("../utils/api");
+      const data = await financialPlannerAPI.getRates();
+      return data && data.rates && Object.keys(data.rates).length > 1 ? data.rates : null;
+    } catch { return null; }
+  };
+
   // ── Fetch live rates from API ──
   const fetchRates = useCallback(async () => {
     try {
@@ -57,9 +67,12 @@ export function useCurrency() {
         } catch { /* try the backup */ }
       }
       if (!fresh) {
-        const data = await (await fetch("https://open.er-api.com/v6/latest/CAD")).json();
-        if (data.result === "success") fresh = data.rates;
+        try {
+          const data = await (await fetch("https://open.er-api.com/v6/latest/CAD")).json();
+          if (data.result === "success") fresh = data.rates;
+        } catch { /* fall back to the server's */ }
       }
+      if (!fresh) fresh = await serverRates();
 
       if (fresh) {
         setRates(fresh);
@@ -75,6 +88,10 @@ export function useCurrency() {
       // Try to use cached rates even if expired
       const cached = localStorage.getItem("expenseiq_rates");
       if (cached) setRates(JSON.parse(cached));
+      else {
+        const saved = await serverRates();
+        if (saved) setRates(saved);
+      }
     } finally {
       setLoading(false);
     }
