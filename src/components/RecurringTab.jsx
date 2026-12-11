@@ -17,7 +17,7 @@ export const RECURRING_CATEGORIES = {
 
 const EMPTY_FORM = {
   label: "", amount: "", due_day: "", category: "fixed_expense",
-  frequency: "monthly", anchor_date: "", average_from: "", debt: "", is_auto_debit: false, paid_by_card: false, notes: "",
+  frequency: "monthly", anchor_date: "", average_from: "", debt: "", is_auto_debit: false, paid_by_card: false, ends_on: "", notes: "",
 };
 
 export const FREQUENCIES = {
@@ -147,6 +147,7 @@ export default function RecurringTab({
       debt:          item.debt ?? "",
       is_auto_debit: item.is_auto_debit,
       paid_by_card:  item.paid_by_card,
+      ends_on:       item.ends_on || "",
       notes:         item.notes || "",
     });
     setEditingId(item.id);
@@ -173,6 +174,7 @@ export default function RecurringTab({
       debt:          form.category !== "income" && form.debt ? parseInt(form.debt, 10) : null,
       is_auto_debit: form.category === "auto_debit" || form.is_auto_debit,
       paid_by_card:  form.category !== "income" && form.paid_by_card,
+      ends_on:       form.ends_on || null,
       notes:         form.notes,
     };
     setSaving(true);
@@ -325,6 +327,15 @@ export default function RecurringTab({
             </div>
           </div>
           <div className="form-group">
+            <label style={labelStyle}>Last payment (optional)</label>
+            <input style={inputStyle} type="date" value={form.ends_on}
+              onChange={e => setForm(p => ({ ...p, ends_on: e.target.value }))} />
+            <div style={{ fontSize: 11, color: "var(--faint2)", marginTop: 4 }}>
+              For something that stops, like a subscription or a set number of EMIs. Nothing is planned after this date.
+              A payment linked to an RD, chit or policy stops after its last payment on its own.
+            </div>
+          </div>
+          <div className="form-group">
             <label style={labelStyle}>Notes</label>
             <input style={inputStyle} placeholder="e.g. Pay by 26th to be safe" value={form.notes}
               onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} />
@@ -402,6 +413,7 @@ export default function RecurringTab({
                       ? ` · average of last ${item.average_of} ${item.category === "income" ? (item.average_of === 1 ? "pay" : "pays") : (item.average_of === 1 ? "payment" : "payments")}`
                       : ` · nothing matching "${item.average_from}" yet`) : ""}
                     {item.paid_by_card ? " · on a card" : ""}
+                    {item.last_payment ? ` · ${item.last_payment < new Date().toISOString().slice(0, 10) ? "ended" : "last payment"} ${new Date(`${item.last_payment}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </div>
                 </div>
