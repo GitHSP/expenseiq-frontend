@@ -87,7 +87,7 @@ export default function FinancialPlanner({
   addChecklistItem, toggleChecklistItem, deleteChecklistItem,
   rolloverToNextMonth, generateChecklist,
   formatAmount, onAddExpense,
-  currency = "CAD", getRate = c => (c === "CAD" ? 1 : null),
+  currency = "CAD", getRate = c => (c === "CAD" ? 1 : null), onPlannerChanged = () => {},
 }) {
   // Amounts in these forms are typed in this currency and saved in CAD.
   const [unit, setUnit] = useState(currency);
@@ -663,7 +663,7 @@ export default function FinancialPlanner({
       ════════════════════════════════════ */}
       {activeTab === "cashflow" && (
         <CashFlow fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} recurring={recurring} debts={debts} checklist={checklist}
-          currency={currency} getRate={getRate} />
+          currency={currency} getRate={getRate} onPlannerChanged={onPlannerChanged} />
       )}
 
       {activeTab === "payments" && (

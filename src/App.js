@@ -468,6 +468,7 @@ async function handleLogout() {
       case "payments":
         return (
           <FinancialPlanner
+            onPlannerChanged={() => reloadPlanner({ silent: true })}
             currency={currency}
             getRate={getRate}
             debts={debts}

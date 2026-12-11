@@ -20,7 +20,7 @@ const fieldStyle = {
   fontSize: 13, color: "var(--text)", fontFamily: "inherit", boxSizing: "border-box",
 };
 
-export default function CashFlow({ fmt, recurring, debts, checklist, currency = "CAD", getRate = c => (c === "CAD" ? 1 : null) }) {
+export default function CashFlow({ fmt, recurring, debts, checklist, currency = "CAD", getRate = c => (c === "CAD" ? 1 : null), onPlannerChanged = () => {} }) {
   const rate = currency === "CAD" ? 1 : (getRate(currency) || 1);
   const [days, setDays] = useState(60);           // 30 / 60 / 90, or "dates" for a range
   const [from, setFrom] = useState(() => plusDays(0));
@@ -138,7 +138,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         )}
       </div>
 
-      <IndiaTransfers fmt={fmt} getRate={getRate} />
+      <IndiaTransfers fmt={fmt} getRate={getRate} onChanged={onPlannerChanged} />
 
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-title" style={{ marginBottom: 12 }}>Bank balance</div>

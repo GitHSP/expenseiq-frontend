@@ -10,7 +10,7 @@ const rupees = v => `₹${Math.round(parseFloat(v) || 0).toLocaleString("en-IN")
 const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const monthName = ym => new Date(`${ym}-01T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
-function Transfer({ t, n, fmt }) {
+function Transfer({ t, n, fmt, onSent, busy }) {
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: 12, padding: 12, flex: "1 1 220px", minWidth: 0 }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted2)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
@@ -45,13 +45,46 @@ function Transfer({ t, n, fmt }) {
           </div>
         ))}
       </div>
+      {onSent && (
+        <button className="btn-secondary" disabled={busy} onClick={onSent}
+          style={{ marginTop: 10, width: "100%", padding: "8px 10px", fontSize: 13, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <Icon name="check" size={14} /> {busy ? "Saving..." : "Mark as sent"}
+        </button>
+      )}
     </div>
   );
 }
 
-export default function IndiaTransfers({ fmt, getRate }) {
+// What's already gone home this month: marked sent here, or ticked in the Planner.
+function Sent({ m, fmt, onUndo, busy }) {
+  if (!m.sent || !m.sent.length) return null;
+  return (
+    <div style={{ background: "var(--pos-bg)", border: "1px solid var(--pos-border)", borderRadius: 12, padding: 12, marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <Icon name="check" size={14} color="#059669" /> Sent · {rupees(m.sent_total_inr)}
+        </div>
+        <button onClick={onUndo} disabled={busy}
+          style={{ background: "transparent", border: "none", color: "var(--muted2)", fontSize: 12, cursor: "pointer", fontFamily: "inherit", textDecoration: "underline" }}>
+          Undo
+        </button>
+      </div>
+      {m.sent.map(c => (
+        <div key={c.label} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, padding: "2px 0", marginTop: 2 }}>
+          <span style={{ color: "var(--muted2)", minWidth: 0, overflowWrap: "anywhere" }}>
+            {c.label}{c.sent_on ? ` · sent ${day(c.sent_on)}` : ""}
+          </span>
+          <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{rupees(c.amount)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function IndiaTransfers({ fmt, getRate, onChanged = () => {} }) {
   const [d, setD] = useState(null);
   const [show, setShow] = useState({});
+  const [busy, setBusy] = useState(null);
   const rate = getRate ? getRate("INR") : null;
 
   useEffect(() => {
@@ -59,6 +92,17 @@ export default function IndiaTransfers({ fmt, getRate }) {
     financialPlannerAPI.indiaTransfers(rate).then(r => live && setD(r)).catch(() => live && setD(null));
     return () => { live = false; };
   }, [rate]);
+
+  // Mark a transfer's payments sent (or undo): also ticks them in the Planner.
+  async function mark(month, labels, undo = false) {
+    setBusy(month);
+    try {
+      await financialPlannerAPI.indiaTransferSent(month, labels, undo);
+      setD(await financialPlannerAPI.indiaTransfers(rate));
+      onChanged();
+    } catch { /* leave as it was */ }
+    finally { setBusy(null); }
+  }
 
   if (!d || !d.payments.length) return null;
 
@@ -75,12 +119,12 @@ export default function IndiaTransfers({ fmt, getRate }) {
 
       {d.months.map(m => {
         const pick = show[m.month] || m.recommended;
-        const list = pick === "two" && m.two ? m.two : [m.one];
+        const list = !m.one ? [] : pick === "two" && m.two ? m.two : [m.one];
         return (
           <div key={m.month} style={{ marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
               <div style={{ fontWeight: 700 }}>{monthName(m.month)}</div>
-              {m.two && (
+              {m.one && m.two && (
                 <div style={{ display: "inline-flex", gap: 4, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: 3 }}>
                   {["one", "two"].map(k => (
                     <button key={k} onClick={() => setShow(s => ({ ...s, [m.month]: k }))} aria-pressed={pick === k}
@@ -92,11 +136,15 @@ export default function IndiaTransfers({ fmt, getRate }) {
                 </div>
               )}
             </div>
+            <Sent m={m} fmt={fmt} busy={busy === m.month} onUndo={() => mark(m.month, m.sent.map(c => c.label), true)} />
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {list.map((t, i) => <Transfer key={i} t={t} n={list.length > 1 ? i + 1 : 0} fmt={fmt} />)}
+              {list.map((t, i) => <Transfer key={i} t={t} n={list.length > 1 ? i + 1 : 0} fmt={fmt}
+                busy={busy === m.month} onSent={() => mark(m.month, t.covers.map(c => c.label))} />)}
             </div>
             <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 6 }}>
-              <strong style={{ color: "var(--text)" }}>{m.recommended === "two" ? "Recommended: 2 transfers." : "Recommended: 1 transfer."}</strong> {m.why}
+              {m.one
+                ? <><strong style={{ color: "var(--text)" }}>{m.recommended === "two" ? "Recommended: 2 transfers." : "Recommended: 1 transfer."}</strong> {m.why}</>
+                : m.why}
             </div>
           </div>
         );
