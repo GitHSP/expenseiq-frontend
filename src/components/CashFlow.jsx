@@ -162,7 +162,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         </div>
       </div>
 
-      <PayPeriods periods={data.periods || []} fmt={fmt} end={data.safe_ahead_to || data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
+      <PayPeriods periods={data.periods || []} tightest={data.tightest} fmt={fmt} end={data.safe_ahead_to || data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
 
       <div className="card" style={{ marginBottom: 10 }}>
         <div className="card-title" style={{ marginBottom: 6 }}>Day by day</div>
@@ -205,7 +205,7 @@ const COLS = "minmax(0, 1fr) 72px 72px 80px";
 // Paycheque by paycheque: what's safe to spend from each pay, then where the
 // balance goes until the next one. Safe amounts add up: spending one never
 // leaves a later paycheque short.
-function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
+function PayPeriods({ periods, tightest, fmt, end, keepText, setKeepText, currency }) {
   if (!periods.length) return null;
   const small = { fontSize: 11, color: "var(--muted2)" };
   const stat = neg => ({ fontSize: 14, fontWeight: 700, color: neg ? "#dc2626" : "var(--text)", marginTop: 1 });
@@ -217,6 +217,16 @@ function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
           <div className="card-title" style={{ marginBottom: 2 }}>Paycheque by paycheque</div>
           <div style={{ fontSize: 12, color: "var(--muted2)" }}>{fmt(totalSafe)} safe to spend from these paycheques, with every bill to {shortDay(end)} covered.</div>
         </div>
+        {tightest && (
+          <div style={{ flexBasis: "100%", order: 3, fontSize: 12, lineHeight: 1.5, padding: "8px 10px", borderRadius: 8,
+            background: num(tightest.balance) < (parseFloat(keepText) || 0) ? "var(--neg-bg)" : "var(--bg)",
+            color: num(tightest.balance) < (parseFloat(keepText) || 0) ? "#dc2626" : "var(--muted2)" }}>
+            Tightest point in the next 6 months: <strong>{dayLabel(tightest.date)}</strong>, when your balance is expected to be <strong>{fmt(tightest.balance)}</strong>.
+            {num(tightest.balance) < (parseFloat(keepText) || 0)
+              ? " Until that's covered, nothing before it is safe to spend. Move a payment after a payday or add income to fix it."
+              : " Earlier paycheques hold money back for it."}
+          </div>
+        )}
         <label style={{ fontSize: 11, fontWeight: 600, color: "var(--muted2)", width: 130 }}>Keep at least ({currency})
           <input type="number" min="0" style={{ ...fieldStyle, marginTop: 4, padding: "7px 9px" }} value={keepText} placeholder="0"
             onChange={e => setKeepText(e.target.value)} />
@@ -238,6 +248,7 @@ function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
               <div style={{ textAlign: "right", flexShrink: 0 }}>
                 <div style={small}>Safe to spend</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: safe > 0 ? "#059669" : "var(--muted2)", letterSpacing: "-0.3px" }}>{fmt(safe)}</div>
+                {p.held_for && <div style={{ ...small, maxWidth: 150 }}>held for {shortDay(p.held_for.date)} ({fmt(p.held_for.balance)})</div>}
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
