@@ -949,9 +949,11 @@ export default function FinancialPlanner({
             <div className="card">
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20, flexWrap:"wrap", gap:10 }}>
                 <div className="card-title"><IconLabel name="shield" size={16}>Emergency Fund</IconLabel></div>
+                {!emergencyFund.linked?.length && (
                 <button className="btn-primary" style={{ padding:"7px 16px", fontSize:12, display:"inline-flex", alignItems:"center", gap:5 }} onClick={() => { setFundBalance(money.fromCAD(emergencyFund.current_balance)); setEditingFund(true); }}>
                   <Icon name="pencil" size={12} /> Update Balance
                 </button>
+                )}
               </div>
 
               <div style={{ background:emergencyFund.is_funded?"var(--pos-bg)":"var(--warn-bg)", border:`1px solid ${emergencyFund.is_funded?"var(--pos-border)":"var(--warn-border)"}`, borderRadius:10, padding:"14px 16px", marginBottom:20, display:"flex", gap:12, alignItems:"flex-start" }}>
@@ -1003,6 +1005,8 @@ export default function FinancialPlanner({
                 </div>
               )}
 
+              <FundAccounts fund={emergencyFund} fmt={fmt} onChange={ids => updateEmergencyFund({ linked_ids: ids }).then(() => showMsg("Emergency fund updated!")).catch(() => showMsg("Couldn't update the emergency fund"))} />
+
               {editingFund && (
                 <div style={{ background:"var(--bg)", borderRadius:10, padding:14, border:"1px solid var(--border)", marginTop:8 }}>
                   <div style={{ fontWeight:700, fontSize:13, marginBottom:10, display:"flex", justifyContent:"space-between", gap:8, flexWrap:"wrap" }}>
@@ -1045,5 +1049,41 @@ export default function FinancialPlanner({
         />
       )}
     </>
+  );
+}
+
+// The RDs/FDs that make up the emergency fund. When any are ticked, the fund's
+// balance is what they're worth now and their deposits are its monthly amount.
+function FundAccounts({ fund, fmt, onChange }) {
+  const choices = fund.can_link || [];
+  const linked = fund.linked || [];
+  if (!choices.length) return null;
+  const ids = choices.filter(c => c.linked).map(c => c.id);
+  const toggle = id => onChange(ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);
+  const byId = Object.fromEntries(linked.map(l => [l.id, l]));
+  return (
+    <div style={{ borderTop: "1px solid var(--subtle2)", paddingTop: 14, marginTop: 4 }}>
+      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>Made up of</div>
+      <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 10, lineHeight: 1.5 }}>
+        Tick the deposits that are your emergency fund. Its balance becomes what they're worth today, and their deposits count as your monthly contribution.
+      </div>
+      {choices.map(c => {
+        const l = byId[c.id];
+        return (
+          <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--subtle2)", cursor: "pointer", fontSize: 13 }}>
+            <input type="checkbox" checked={c.linked} onChange={() => toggle(c.id)} />
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+              {c.name}<span style={{ color: "var(--muted2)" }}> · {c.kind === "rd" ? "RD" : "FD"}{c.currency !== "CAD" ? ` · ${c.currency}` : ""}</span>
+            </span>
+            {l && (
+              <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                <span style={{ fontWeight: 700 }}>{l.value_cad != null ? fmt(l.value_cad) : "rate needed"}</span>
+                {parseFloat(l.per_month_cad) > 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted2)" }}>+{fmt(l.per_month_cad)}/month</span>}
+              </span>
+            )}
+          </label>
+        );
+      })}
+    </div>
   );
 }
