@@ -526,7 +526,8 @@ async function handleLogout() {
         return <Citizenship />;
       case "investments":
         return <Investments getRate={getRate} currency={currency} formatAmount={formatAmount}
-                            showToast={showToast} recurring={recurring} canAurora={can("aurora")} />;
+                            showToast={showToast} recurring={recurring} canAurora={can("aurora")}
+                            onPlannerChanged={() => reloadPlanner({ silent: true })} />;
       case "profile":
         return (
           <Profile

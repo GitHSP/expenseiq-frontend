@@ -25,6 +25,17 @@ export const FREQUENCIES = {
   biweekly: "Every 2 weeks",
   weekly:   "Weekly",
   varies:   "Varies (estimate)",
+  quarterly: "Every 3 months",
+  halfyear:  "Every 6 months",
+  yearly:    "Yearly",
+};
+// Paid only some months: every 3, 6 or 12 months from the first payment.
+const MONTH_STEP = { quarterly: 3, halfyear: 6, yearly: 12 };
+const dueThisMonth = (r, y, m) => {
+  const a = parseDay(r.anchor_date);
+  if (!a) return false;
+  const gap = (y - a.getFullYear()) * 12 + m - a.getMonth();
+  return gap >= 0 && gap % MONTH_STEP[r.frequency] === 0;
 };
 
 const STEP_DAYS = { weekly: 7, biweekly: 14 };
@@ -101,6 +112,7 @@ export default function RecurringTab({
   // What an item comes to this month: per pay × paydays for weekly/biweekly.
   const monthly = r => STEP_DAYS[r.frequency]
     ? num(r.amount) * paydaysIn(r, now.getFullYear(), now.getMonth()).length
+    : MONTH_STEP[r.frequency] ? (dueThisMonth(r, now.getFullYear(), now.getMonth()) ? num(r.amount) : 0)
     : num(r.amount);
   const active  = recurring.filter(r => r.is_active);
   const activeDebts = debts.filter(d => d.is_active && num(d.current_balance) > 0);
@@ -159,17 +171,21 @@ export default function RecurringTab({
       showMsg("Please enter a name and amount"); return;
     }
     const byPayday = !!STEP_DAYS[form.frequency];
+    const skipsMonths = !!MONTH_STEP[form.frequency];
+    if (skipsMonths && !form.anchor_date) {
+      showMsg("Pick the date of the first payment"); return;
+    }
     if (byPayday && !form.anchor_date) {
-      showMsg("Pick one recent payday so the next ones can be worked out"); return;
+      showMsg(form.category === "income" ? "Pick one recent payday so the next ones can be worked out" : "Pick the date of the first payment"); return;
     }
     const data = {
       label:         form.label.trim(),
       amount:        money.toCAD(form.amount).toFixed(2),
       ...money.original(form.amount),
-      due_day:       byPayday || form.due_day === "" ? null : parseInt(form.due_day, 10),
+      due_day:       byPayday || form.due_day === "" ? (skipsMonths ? parseInt(form.anchor_date.slice(8, 10), 10) : null) : parseInt(form.due_day, 10),
       category:      form.category,
       frequency:     form.frequency,
-      anchor_date:   byPayday ? form.anchor_date : null,
+      anchor_date:   byPayday || skipsMonths ? form.anchor_date : null,
       average_from:  form.average_from.trim(),
       debt:          form.category !== "income" && form.debt ? parseInt(form.debt, 10) : null,
       is_auto_debit: form.category === "auto_debit" || form.is_auto_debit,
@@ -301,9 +317,9 @@ export default function RecurringTab({
                 {Object.entries(FREQUENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            {STEP_DAYS[form.frequency] ? (
+            {STEP_DAYS[form.frequency] || MONTH_STEP[form.frequency] ? (
               <div className="form-group">
-                <label style={labelStyle}>A recent payday *</label>
+                <label style={labelStyle}>{form.category === "income" && STEP_DAYS[form.frequency] ? "A recent payday *" : "First payment *"}</label>
                 <input style={inputStyle} type="date" value={form.anchor_date}
                   onChange={e => setForm(p => ({ ...p, anchor_date: e.target.value }))} />
               </div>
@@ -408,6 +424,7 @@ export default function RecurringTab({
                     {STEP_DAYS[item.frequency]
                       ? ` · ${FREQUENCIES[item.frequency]}${nextPayday(item) ? ` · next ${shortDate(nextPayday(item))}` : ""}`
                       : item.frequency === "varies" ? " · Varies · estimate"
+                      : MONTH_STEP[item.frequency] ? ` · ${FREQUENCIES[item.frequency]}${item.anchor_date ? ` from ${shortDate(parseDay(item.anchor_date))}` : ""}`
                       : item.due_day ? ` · ${item.category === "income" ? "Received" : "Due"} ${ordinal(item.due_day)}` : ""}
                     {item.average_from ? (item.average_of
                       ? ` · average of last ${item.average_of} ${item.category === "income" ? (item.average_of === 1 ? "pay" : "pays") : (item.average_of === 1 ? "payment" : "payments")}`

@@ -27,7 +27,7 @@ const POLICY_TYPES = ["Universal life", "Whole life", "Endowment", "Money back",
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const EMPTY = {
-  kind: "insurance", name: "", provider: "", currency: "INR", start_date: "", recurring_item: "",
+  kind: "insurance", name: "", provider: "", currency: "INR", start_date: "", recurring_item: "auto",
   payment: "", payment_frequency: "monthly", rate: "",
   policy_type: "", paying_years: "", term_years: "", sum_assured: "",
   current_value: "", current_value_date: "", maturity_value: "", yearly_cost: "", surrender_charge: "",
@@ -426,8 +426,11 @@ function InvestmentForm({ initial, recurring, onSave, onCancel, saving }) {
       )}
 
       <div className="form-grid-2">
-        <Field label="Planner payment" hint="The recurring payment in Planner that pays this, if any">
+        <Field label="Planner payment" hint={f.recurring_item === "auto"
+          ? "Added to the Planner for you, in this currency, on the start date's day. It follows this when you edit it, and stops after the last payment."
+          : "The recurring payment in Planner that pays this, if any"}>
           <select style={inputStyle} value={f.recurring_item ?? ""} onChange={e => set("recurring_item", e.target.value)}>
+            {f.kind !== "fd" && !f.recurring_item_saved && <option value="auto">Add it to my Planner</option>}
             <option value="">None</option>
             {recurring.filter(r => r.category !== "income").map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
@@ -693,7 +696,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
 // ── Page ──
 
 export default function Investments({
-  getRate = c => (c === "CAD" ? 1 : null), currency = "CAD", formatAmount, showToast = () => {}, recurring = [], canAurora = false,
+  getRate = c => (c === "CAD" ? 1 : null), currency = "CAD", formatAmount, showToast = () => {}, recurring = [], canAurora = false, onPlannerChanged = () => {},
 }) {
   // An amount in `cur`, shown in the currency picked in the app: exact when
   // they're the same (₹7,000 stays ₹7,000), else converted at today's rate.
@@ -734,7 +737,7 @@ export default function Investments({
     const f = { ...EMPTY };
     for (const key of Object.keys(EMPTY)) if (inv[key] !== null && inv[key] !== undefined) f[key] = inv[key];
     for (const key of NUMBER_FIELDS) if (f[key] !== "") f[key] = String(parseFloat(f[key]));
-    setForm({ ...f, id: inv.id });
+    setForm({ ...f, id: inv.id, recurring_item: inv.recurring_item ?? "", recurring_item_saved: !!inv.recurring_item });
   }
 
   async function save(f) {
@@ -745,19 +748,23 @@ export default function Investments({
     for (const key of DATE_FIELDS) if (!data[key]) data[key] = null;
     data.payment = data.payment ?? "0";
     data.rate = data.rate ?? "0";
-    data.recurring_item = data.recurring_item ? parseInt(data.recurring_item, 10) : null;
+    data.planner_payment = data.recurring_item === "auto" && data.kind !== "fd" ? "auto" : "none";
+    data.recurring_item = data.recurring_item && data.recurring_item !== "auto" ? parseInt(data.recurring_item, 10) : null;
+    delete data.recurring_item_saved;
     if (!data.prized) Object.assign(data, { prized_date: null, prize_amount: null, deposit_where: "", deposit_amount: null, deposit_rate: null, deposit_start: null });
     if (!data.deposit_where) Object.assign(data, { deposit_amount: null, deposit_rate: null, deposit_start: null });
     setSaving(true);
     try {
       if (f.id) {
         replace(await financialPlannerAPI.updateInvestment(f.id, data));
+        onPlannerChanged();
         showToast(`Updated ${data.name}`);
       } else {
         const inv = await financialPlannerAPI.createInvestment(data);
         setItems(list => [...list, inv]);
         refreshWorth();
-        showToast(`Added ${data.name}`);
+        onPlannerChanged();
+        showToast(inv.recurring_item && data.planner_payment === "auto" ? `Added ${data.name} and its Planner payment` : `Added ${data.name}`);
       }
       setForm(null);
     } catch (err) {
