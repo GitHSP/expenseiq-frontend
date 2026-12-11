@@ -164,39 +164,108 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
 
       <PayPeriods periods={data.periods || []} tightest={data.tightest} fmt={fmt} end={data.safe_ahead_to || data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
 
-      <div className="card" style={{ marginBottom: 10 }}>
-        <div className="card-title" style={{ marginBottom: 6 }}>Day by day</div>
-        <div style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 11, fontWeight: 600, color: "var(--muted2)", padding: "4px 0" }}>
-          <div>Item</div><div style={{ textAlign: "right" }}>In</div><div style={{ textAlign: "right" }}>Out</div><div style={{ textAlign: "right" }}>Balance</div>
-        </div>
-        {byDay.length === 0 && <div style={{ fontSize: 13, color: "var(--muted2)" }}>Nothing planned. Add your pay and bills in the Recurring tab.</div>}
-        {byDay.map((d, i) => {
-          const closing = d.items[d.items.length - 1].balance;
-          return (
-            <div key={d.date} style={{ padding: "10px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>{dayLabel(d.date)}</div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: num(closing) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>Ends at {fmt(closing)}</div>
-              </div>
-              {d.items.map((e, j) => (
-                <div key={`${e.label}-${j}`} style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 13, padding: "2px 0", alignItems: "baseline" }}>
-                  <div style={{ color: "var(--muted2)", minWidth: 0, overflowWrap: "anywhere" }}>
-                    {e.label}{e.estimate ? " · estimate" : ""}{e.no_due_day ? " · no due day set" : ""}
-                  </div>
-                  <div style={{ textAlign: "right", fontWeight: 600, color: "#059669", whiteSpace: "nowrap" }}>{num(e.amount) > 0 ? fmt(e.amount) : ""}</div>
-                  <div style={{ textAlign: "right", fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap" }}>{num(e.amount) < 0 ? fmt(-num(e.amount)) : ""}</div>
-                  <div style={{ textAlign: "right", color: num(e.balance) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>{fmt(e.balance)}</div>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      </div>
+      <MonthByMonth byDay={byDay} opening={data.opening_balance ?? data.start_balance} fmt={fmt} />
+
       <div style={{ fontSize: 11, color: "var(--muted2)", lineHeight: 1.6 }}>
         An estimate from your Recurring payments and debts. Everyday spending like groceries isn't included unless you add it there.
         Roommates' payments aren't shown; shared bills count at your share.
       </div>
     </>
+  );
+}
+
+// Day by day, one section per month: a summary header (in, out, where the
+// balance ends, loans and EMIs that end that month), then the days.
+function MonthByMonth({ byDay, opening, fmt }) {
+  const months = [];
+  byDay.forEach(d => {
+    const key = d.date.slice(0, 7);
+    let m = months[months.length - 1];
+    if (!m || m.key !== key) { m = { key, days: [] }; months.push(m); }
+    m.days.push(d);
+  });
+  const [open, setOpen] = useState(() => new Set(months.slice(0, 1).map(m => m.key)));
+  if (!months.length) {
+    return <div className="card" style={{ marginBottom: 10, fontSize: 13, color: "var(--muted2)" }}>Nothing planned. Add your pay and bills in the Recurring tab.</div>;
+  }
+  let start = num(opening);
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div className="card-title" style={{ margin: "4px 2px 8px" }}>Month by month</div>
+      {months.map(m => {
+        const items = m.days.flatMap(d => d.items);
+        const moneyIn = items.filter(e => num(e.amount) > 0).reduce((t, e) => t + num(e.amount), 0);
+        const moneyOut = items.filter(e => num(e.amount) < 0).reduce((t, e) => t - num(e.amount), 0);
+        const end = num(items[items.length - 1].balance);
+        const low = Math.min(start, ...items.map(e => num(e.balance)));
+        const ending = items.filter(e => e.final);
+        const from = start;
+        start = end;
+        const isOpen = open.has(m.key);
+        const toggle = () => setOpen(prev => { const n = new Set(prev); n.has(m.key) ? n.delete(m.key) : n.add(m.key); return n; });
+        const title = new Date(`${m.key}-15T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        return (
+          <div key={m.key} className="card" style={{ marginBottom: 10, padding: 0, overflow: "hidden" }}>
+            <button onClick={toggle} aria-expanded={isOpen} style={{
+              width: "100%", textAlign: "left", background: "transparent", border: "none", cursor: "pointer",
+              padding: "14px 16px", fontFamily: "inherit", color: "var(--text)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+                <span style={{ fontSize: 16, fontWeight: 800 }}>{title}</span>
+                <span style={{ fontSize: 12, color: "var(--muted2)", whiteSpace: "nowrap" }}>{isOpen ? "Hide days ▴" : `${items.length} payments ▾`}</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px 12px", marginTop: 10 }}>
+                <MonthStat label="Coming in" value={`+${fmt(moneyIn)}`} color="#059669" />
+                <MonthStat label="Going out" value={fmt(moneyOut)} />
+                <MonthStat label="Lowest" value={fmt(low)} color={low < 0 ? "#dc2626" : undefined} />
+                <MonthStat label={`Starts ${fmt(from)} · ends`} value={fmt(end)} color={end < 0 ? "#dc2626" : undefined} />
+              </div>
+              {ending.length > 0 && (
+                <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {ending.map((e, i) => (
+                    <span key={i} style={{ fontSize: 11, fontWeight: 700, color: "#059669", background: "var(--pos-bg)",
+                      border: "1px solid var(--pos-border)", borderRadius: 999, padding: "3px 9px" }}>
+                      Ends this month: {e.label.replace(/ (minimum )?payment$/, "")} · {shortDay(e.date)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </button>
+            {isOpen && (
+              <div style={{ padding: "0 16px 10px", borderTop: "1px solid var(--subtle2)" }}>
+                <div style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 11, fontWeight: 600, color: "var(--muted2)", padding: "8px 0 4px" }}>
+                  <div>Item</div><div style={{ textAlign: "right" }}>In</div><div style={{ textAlign: "right" }}>Out</div><div style={{ textAlign: "right" }}>Balance</div>
+                </div>
+                {m.days.map((d, i) => (
+                  <div key={d.date} style={{ padding: "8px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)", marginBottom: 3 }}>{dayLabel(d.date)}</div>
+                    {d.items.map((e, j) => (
+                      <div key={`${e.label}-${j}`} style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 13, padding: "2px 0", alignItems: "baseline" }}>
+                        <div style={{ color: "var(--muted2)", minWidth: 0, overflowWrap: "anywhere" }}>
+                          {e.label}{e.estimate ? " · estimate" : ""}{e.no_due_day ? " · no due day set" : ""}
+                          {e.final && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: "#059669", background: "var(--pos-bg)", border: "1px solid var(--pos-border)", borderRadius: 4, padding: "1px 5px", whiteSpace: "nowrap" }}>Last payment</span>}
+                        </div>
+                        <div style={{ textAlign: "right", fontWeight: 600, color: "#059669", whiteSpace: "nowrap" }}>{num(e.amount) > 0 ? fmt(e.amount) : ""}</div>
+                        <div style={{ textAlign: "right", fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap" }}>{num(e.amount) < 0 ? fmt(-num(e.amount)) : ""}</div>
+                        <div style={{ textAlign: "right", color: num(e.balance) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>{fmt(e.balance)}</div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function MonthStat({ label, value, color }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 11, color: "var(--muted2)" }}>{label}</div>
+      <div style={{ fontSize: 15, fontWeight: 800, color: color || "var(--text)", marginTop: 1 }}>{value}</div>
+    </div>
   );
 }
 
