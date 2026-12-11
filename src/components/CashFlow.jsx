@@ -162,7 +162,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         </div>
       </div>
 
-      <PayPeriods periods={data.periods || []} fmt={fmt} end={data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
+      <PayPeriods periods={data.periods || []} fmt={fmt} end={data.safe_ahead_to || data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
 
       <div className="card" style={{ marginBottom: 10 }}>
         <div className="card-title" style={{ marginBottom: 6 }}>Day by day</div>
@@ -215,7 +215,7 @@ function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Paycheque by paycheque</div>
-          <div style={{ fontSize: 12, color: "var(--muted2)" }}>{fmt(totalSafe)} safe to spend in all, with every bill to {shortDay(end)} covered.</div>
+          <div style={{ fontSize: 12, color: "var(--muted2)" }}>{fmt(totalSafe)} safe to spend from these paycheques, with every bill to {shortDay(end)} covered.</div>
         </div>
         <label style={{ fontSize: 11, fontWeight: 600, color: "var(--muted2)", width: 130 }}>Keep at least ({currency})
           <input type="number" min="0" style={{ ...fieldStyle, marginTop: 4, padding: "7px 9px" }} value={keepText} placeholder="0"
@@ -224,7 +224,6 @@ function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
       </div>
       {periods.map((p, i) => {
         const safe = num(p.safe);
-        const last = i === periods.length - 1;
         return (
           <div key={`${p.date}-${i}`} style={{ padding: "12px 0", borderTop: "1px solid var(--subtle2)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
@@ -244,13 +243,13 @@ function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
               <div><div style={small}>{p.first ? "Now" : "After pay"}</div><div style={stat(false)}>{fmt(p.after)}</div></div>
               <div><div style={small}>Lowest · {shortDay(p.lowest_date)}</div><div style={stat(num(p.lowest) < 0)}>{fmt(p.lowest)}</div></div>
-              <div><div style={small}>{last ? `Left on ${shortDay(p.end)}` : "Left before next pay"}</div><div style={stat(num(p.left) < 0)}>{fmt(p.left)}</div></div>
+              <div><div style={small}>{p.open ? `Left on ${shortDay(p.end)}` : "Left before next pay"}</div><div style={stat(num(p.left) < 0)}>{fmt(p.left)}</div></div>
             </div>
           </div>
         );
       })}
       <div style={{ ...small, marginTop: 4, lineHeight: 1.5 }}>
-        Safe to spend leaves enough for every bill in the range{keepText && parseFloat(keepText) > 0 ? ` and keeps ${currency} ${parseFloat(keepText).toLocaleString()} in the bank` : ""}. Spending more from one paycheque takes from the next.
+        Safe to spend looks 6 months ahead, so it's the same whatever dates you pick, and leaves enough for every bill{keepText && parseFloat(keepText) > 0 ? ` and keeps ${currency} ${parseFloat(keepText).toLocaleString()} in the bank` : ""}. Spending more from one paycheque takes from the next.
       </div>
     </div>
   );

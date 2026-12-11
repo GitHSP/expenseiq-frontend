@@ -36,7 +36,7 @@ import { exportToCSV } from "./utils/helpers";
 import { applyUserCategories, NAV_ITEMS } from "./constants/categories";
 import AdminUsers from "./pages/AdminUsers";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { categoriesAPI } from "./utils/api";
+import { categoriesAPI, financialPlannerAPI } from "./utils/api";
 
 import FinancialPlanner   from "./pages/FinancialPlanner";
 import AssistantWidget    from "./components/AssistantWidget";
@@ -189,6 +189,25 @@ useEffect(() => {
     formatAmount, getRate,
     getLastUpdatedText, refresh: refreshRates,
   } = useCurrency();
+
+  // Amounts typed in rupees (or another currency) follow today's rate: send the
+  // rates in every 6 hours, per account, and reload the Planner if anything moved.
+  useEffect(() => {
+    if (!user?.id || !rates || !rates.INR) return;
+    const key = `glacier_fx_synced_${user.id}`;
+    try {
+      const last = parseInt(localStorage.getItem(key) || "0", 10);
+      if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+    } catch {}
+    const pick = {};
+    ["USD", "GBP", "EUR", "AUD", "INR", "AED"].forEach(c => { if (rates[c]) pick[c] = rates[c]; });
+    financialPlannerAPI.refreshRates(pick)
+      .then(r => {
+        try { localStorage.setItem(key, String(Date.now())); } catch {}
+        if (r && r.changed > 0) reloadPlanner({ silent: true });
+      })
+      .catch(() => {});
+  }, [user?.id, rates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Toast ─────────────────────────────────
   const { toast, showToast } = useToast();
