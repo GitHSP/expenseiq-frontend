@@ -104,7 +104,7 @@ export default function IndiaTransfers({ fmt, getRate }) {
 
       {d.no_due_day.length > 0 && (
         <div style={{ fontSize: 12, color: "var(--warn-text)" }}>
-          No due day set for {d.no_due_day.join(", ")}, so it's counted with the first payment of the month. Add a due day in Recurring for a better plan.
+          No due day set for {d.no_due_day.join(", ")}, so it's counted with the first payment of the month. Add a due day in Recurring (or, for an RD or chit, check its start date in Invest) for a better plan.
         </div>
       )}
       <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>

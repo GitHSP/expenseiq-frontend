@@ -68,7 +68,7 @@ export default function App() {
       const last = localStorage.getItem("glacier_last_user");
       if (last && last !== String(user.id)) {
         ["glacier_focus", "glacier_plan_years", "glacier_plan_budget", "glacier_plan_hourly", "glacier_plan_debts",
-         "glacier_plan_focus", "glacier_plan_usage", "glacier_plan_paydown"]
+         "glacier_plan_focus", "glacier_plan_usage", "glacier_plan_paydown", "glacier_cash_keep"]
           .forEach(k => localStorage.removeItem(k));
         sessionStorage.removeItem("expenseiq_view");
       }

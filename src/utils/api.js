@@ -670,11 +670,12 @@ export const financialPlannerAPI = {
   // Rupee payments gathered into one or two transfers a month (inrPerCad: the app's rate).
   indiaTransfers: async (inrPerCad) => handleResponse(await authFetch(
     `${FP_URL}/india-transfers/${inrPerCad ? `?inr_per_cad=${inrPerCad}` : ""}`, { headers: getHeaders(true) })),
-  getCashFlow: async ({ days, balance, from, to } = {}) => {
+  getCashFlow: async ({ days, balance, from, to, keep } = {}) => {
     const q = new URLSearchParams();
     if (days) q.set("days", days);
     if (from) q.set("from", from);
     if (to) q.set("to", to);
+    if (keep) q.set("keep", keep);
     if (balance !== null && balance !== undefined) q.set("balance", balance);
     const res = await authFetch(`${FP_URL}/cash-flow/?${q}`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);

@@ -28,6 +28,10 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
   const custom = days === "dates";
   const rangeOk = !custom || (from && to && to > from);
   const [balanceText, setBalanceText] = useState("");
+  // A cushion to keep in the bank; remembered on this device (cleared when another account signs in).
+  const [keepText, setKeepText] = useState(() => { try { return localStorage.getItem("glacier_cash_keep") || ""; } catch { return ""; } });
+  useEffect(() => { try { localStorage.setItem("glacier_cash_keep", keepText); } catch {} }, [keepText]);
+  const keep = parseFloat(keepText) > 0 ? parseFloat(keepText) : 0;
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
@@ -37,12 +41,13 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
     let live = true;
     if (!rangeOk) return undefined;
     const timer = setTimeout(() => {
-      financialPlannerAPI.getCashFlow(custom ? { from, to, balance } : { days, balance })
+      const k = keep ? keep / rate : undefined;
+      financialPlannerAPI.getCashFlow(custom ? { from, to, balance, keep: k } : { days, balance, keep: k })
         .then(d => { if (live) { setData(d); setError(""); } })
         .catch(() => { if (live) setError("Couldn't load your cash flow. Try again in a moment."); });
     }, 300);
     return () => { live = false; clearTimeout(timer); };
-  }, [days, from, to, custom, rangeOk, balance, recurring, debts, checklist]);
+  }, [days, from, to, custom, rangeOk, balance, keep, rate, recurring, debts, checklist]);
 
   const points = useMemo(() => {
     if (!data) return [];
@@ -157,7 +162,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         </div>
       </div>
 
-      <PayPeriods periods={data.periods || []} fmt={fmt} />
+      <PayPeriods periods={data.periods || []} fmt={fmt} end={data.end} keepText={keepText} setKeepText={setKeepText} currency={currency} />
 
       <div className="card" style={{ marginBottom: 10 }}>
         <div className="card-title" style={{ marginBottom: 6 }}>Day by day</div>
@@ -197,37 +202,56 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
 
 const COLS = "minmax(0, 1fr) 72px 72px 80px";
 
-// Paycheque by paycheque: before and after each pay, the low and high until the
-// next one, and what's left just before it lands.
-function PayPeriods({ periods, fmt }) {
+// Paycheque by paycheque: what's safe to spend from each pay, then where the
+// balance goes until the next one. Safe amounts add up: spending one never
+// leaves a later paycheque short.
+function PayPeriods({ periods, fmt, end, keepText, setKeepText, currency }) {
   if (!periods.length) return null;
-  const cell = { fontSize: 11, color: "var(--muted2)" };
-  const val = neg => ({ fontSize: 14, fontWeight: 700, color: neg ? "#dc2626" : "var(--text)", marginTop: 2 });
+  const small = { fontSize: 11, color: "var(--muted2)" };
+  const stat = neg => ({ fontSize: 14, fontWeight: 700, color: neg ? "#dc2626" : "var(--text)", marginTop: 1 });
+  const totalSafe = periods.reduce((t, p) => t + num(p.safe), 0);
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <div className="card-title" style={{ marginBottom: 4 }}>Paycheque by paycheque</div>
-      <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 10 }}>What each pay has to cover until the next one lands.</div>
-      {periods.map((p, i) => (
-        <div key={`${p.date}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-              {p.first ? `Until the first payday · ${shortDay(p.date)} – ${shortDay(p.end)}` : `${dayLabel(p.date)} · ${p.label}`}
-            </div>
-            {!p.first && <div style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>+{fmt(p.pay)}</div>}
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10 }}>
-            {!p.first && <div><div style={cell}>Before pay</div><div style={val(num(p.before) < 0)}>{fmt(p.before)}</div></div>}
-            {!p.first && <div><div style={cell}>After pay</div><div style={val(false)}>{fmt(p.after)}</div></div>}
-            <div><div style={cell}>Lowest · {shortDay(p.lowest_date)}</div><div style={val(num(p.lowest) < 0)}>{fmt(p.lowest)}</div></div>
-            <div><div style={cell}>Highest · {shortDay(p.highest_date)}</div><div style={val(false)}>{fmt(p.highest)}</div></div>
-            <div><div style={cell}>{i < periods.length - 1 ? "Left before next pay" : `Left on ${shortDay(p.end)}`}</div><div style={val(num(p.left) < 0)}>{fmt(p.left)}</div></div>
-          </div>
-          <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
-            {fmt(p.out)} going out in {p.bills} payment{p.bills === 1 ? "" : "s"}{p.first ? "" : ` until ${shortDay(p.end)}`}
-            {num(p.in) > 0 ? `, plus ${fmt(p.in)} other income (tips and extras)` : ""}
-          </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+        <div>
+          <div className="card-title" style={{ marginBottom: 2 }}>Paycheque by paycheque</div>
+          <div style={{ fontSize: 12, color: "var(--muted2)" }}>{fmt(totalSafe)} safe to spend in all, with every bill to {shortDay(end)} covered.</div>
         </div>
-      ))}
+        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--muted2)", width: 130 }}>Keep at least ({currency})
+          <input type="number" min="0" style={{ ...fieldStyle, marginTop: 4, padding: "7px 9px" }} value={keepText} placeholder="0"
+            onChange={e => setKeepText(e.target.value)} />
+        </label>
+      </div>
+      {periods.map((p, i) => {
+        const safe = num(p.safe);
+        const last = i === periods.length - 1;
+        return (
+          <div key={`${p.date}-${i}`} style={{ padding: "12px 0", borderTop: "1px solid var(--subtle2)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+                  {p.first ? "Until your next pay" : dayLabel(p.date)}
+                </div>
+                <div style={small}>
+                  {p.first ? `${shortDay(p.date)} – ${shortDay(p.end)}` : <><span style={{ color: "#059669", fontWeight: 700 }}>+{fmt(p.pay)}</span> pay{num(p.in) > 0 ? ` · +${fmt(p.in)} tips and extras` : ""}</>}
+                </div>
+              </div>
+              <div style={{ textAlign: "right", flexShrink: 0 }}>
+                <div style={small}>Safe to spend</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: safe > 0 ? "#059669" : "var(--muted2)", letterSpacing: "-0.3px" }}>{fmt(safe)}</div>
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
+              <div><div style={small}>{p.first ? "Now" : "After pay"}</div><div style={stat(false)}>{fmt(p.after)}</div></div>
+              <div><div style={small}>Lowest · {shortDay(p.lowest_date)}</div><div style={stat(num(p.lowest) < 0)}>{fmt(p.lowest)}</div></div>
+              <div><div style={small}>{last ? `Left on ${shortDay(p.end)}` : "Left before next pay"}</div><div style={stat(num(p.left) < 0)}>{fmt(p.left)}</div></div>
+            </div>
+          </div>
+        );
+      })}
+      <div style={{ ...small, marginTop: 4, lineHeight: 1.5 }}>
+        Safe to spend leaves enough for every bill in the range{keepText && parseFloat(keepText) > 0 ? ` and keeps ${currency} ${parseFloat(keepText).toLocaleString()} in the bank` : ""}. Spending more from one paycheque takes from the next.
+      </div>
     </div>
   );
 }
