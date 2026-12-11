@@ -826,9 +826,8 @@ export default function FinancialPlanner({
                 const isDebt   = i => i.category === "debt_min" || i.category === "debt_extra";
                 const shown    = checklist.filter(i => payFilter === "all" || (payFilter === "debts" ? isDebt(i) : !isDebt(i)));
                 // One list by due date: red until it's paid, then green.
-                // Cards and loans sort by their pay-by date (5 business days early), bills by due day.
-                const monthStart = currentPlan ? new Date(currentPlan.year, currentPlan.month - 1, 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-                const dayKey = i => i.pay_by ? Math.round((new Date(`${i.pay_by}T12:00:00`) - monthStart) / 864e5) + 1 : (i.due_day || 99);
+                // Everything sorts by its exact due day.
+                const dayKey = i => i.due_day || 99;
                 const sorted   = [...shown].sort((a, b) => dayKey(a) - dayKey(b));
                 if (!sorted.length) return <div style={{ padding:"18px", fontSize:13, color:C.muted }}>Nothing to pay here.</div>;
                 const groups = [{ label:"all", items:sorted }];
@@ -869,26 +868,22 @@ export default function FinancialPlanner({
                             {item.is_completed && item.paid_amount && parseFloat(item.paid_amount) !== parseFloat(item.amount) && (
                               <span style={{ fontSize:10, fontWeight:700, color:"var(--pos-text)" }}>Paid {fmt(item.paid_amount)}</span>
                             )}
-                            {item.pay_by && !item.is_completed && (() => {
-                              const by = new Date(`${item.pay_by}T12:00:00`);
+                            {item.due_day && !item.is_completed && (() => {
+                              // The exact due date; cards and loans add a tip to pay 3 days before.
+                              const y = currentPlan ? currentPlan.year : new Date().getFullYear();
+                              const m = currentPlan ? currentPlan.month - 1 : new Date().getMonth();
+                              const due = new Date(y, m, Math.min(item.due_day, new Date(y, m + 1, 0).getDate()), 12);
                               const now = new Date(); now.setHours(12, 0, 0, 0);
-                              const left = Math.round((by - now) / 864e5);
+                              const left = Math.round((due - now) / 864e5);
                               const short = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                              const tip = item.pay_by && isDebt(item) && left > 3 ? new Date(`${item.pay_by}T12:00:00`) : null;
                               return (
-                                <span style={{ fontSize:11, fontWeight:700, color:left <= 0 ? "#e11d48" : left <= 3 ? "#d97706" : C.muted }}>
-                                  Pay by {short(by)}{left < 0 ? " (late: pay now)" : left === 0 ? " (today!)" : ` (${left} day${left === 1 ? "" : "s"})`}
-                                  {item.due_day ? ` · due the ${item.due_day}${[1,21,31].includes(item.due_day) ? "st" : [2,22].includes(item.due_day) ? "nd" : [3,23].includes(item.due_day) ? "rd" : "th"}` : ""}
+                                <span style={{ fontSize:11, fontWeight:700, color:left < 0 ? "#e11d48" : left <= 3 ? "#d97706" : C.muted }}>
+                                  Due {short(due)}{left < 0 ? ` (${-left} day${left === -1 ? "" : "s"} overdue)` : left === 0 ? " (today)" : ` (${left} day${left === 1 ? "" : "s"})`}
+                                  {tip && <span style={{ fontWeight:600, color:C.muted }}> · better to pay by {short(tip)}</span>}
                                 </span>
                               );
                             })()}
-                            {item.due_day && !item.pay_by && !item.is_completed && (
-                              <span style={{ fontSize:10, fontWeight:600, color:item.due_day<today?"#e11d48":item.due_day===today?"#d97706":C.muted }}>
-                                Day {item.due_day}
-                                {item.due_day === today && " — TODAY!"}
-                                {item.due_day < today && ` — ${today-item.due_day} days overdue`}
-                                {item.due_day > today && ` — ${item.due_day-today} days left`}
-                              </span>
-                            )}
                           </div>
                         </div>
 

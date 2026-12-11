@@ -8,6 +8,8 @@ import IndiaTransfers from "./IndiaTransfers";
 // Planner → Cash flow: the bank balance day by day, so a tight week shows up
 // before it happens. The server works in CAD; this shows the app's currency.
 const RANGES = [30, 60, 90];
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
 const num = v => parseFloat(v) || 0;
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -20,7 +22,11 @@ const fieldStyle = {
 
 export default function CashFlow({ fmt, recurring, debts, checklist, currency = "CAD", getRate = c => (c === "CAD" ? 1 : null) }) {
   const rate = currency === "CAD" ? 1 : (getRate(currency) || 1);
-  const [days, setDays] = useState(60);
+  const [days, setDays] = useState(60);           // 30 / 60 / 90, or "dates" for a range
+  const [from, setFrom] = useState(() => plusDays(0));
+  const [to, setTo] = useState(() => plusDays(30));
+  const custom = days === "dates";
+  const rangeOk = !custom || (from && to && to > from);
   const [balanceText, setBalanceText] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -29,17 +35,18 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
 
   useEffect(() => {
     let live = true;
+    if (!rangeOk) return undefined;
     const timer = setTimeout(() => {
-      financialPlannerAPI.getCashFlow({ days, balance })
+      financialPlannerAPI.getCashFlow(custom ? { from, to, balance } : { days, balance })
         .then(d => { if (live) { setData(d); setError(""); } })
         .catch(() => { if (live) setError("Couldn't load your cash flow. Try again in a moment."); });
     }, 300);
     return () => { live = false; clearTimeout(timer); };
-  }, [days, balance, recurring, debts, checklist]);
+  }, [days, from, to, custom, rangeOk, balance, recurring, debts, checklist]);
 
   const points = useMemo(() => {
     if (!data) return [];
-    const out = [{ date: data.today, balance: num(data.start_balance) * rate }];
+    const out = [{ date: data.from || data.today, balance: num(data.opening_balance ?? data.start_balance) * rate }];
     data.events.forEach(e => {
       const row = { date: e.date, balance: num(e.balance) * rate };
       if (out[out.length - 1].date === e.date) out[out.length - 1] = row;
@@ -60,6 +67,8 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
     else byDay.push({ date: e.date, items: [e] });
   });
   const lowest = num(data.lowest);
+  const later = data.from && data.from !== data.today;
+  const span = later || custom ? `${shortDay(data.from || data.today)} – ${shortDay(data.end)}` : `next ${data.days} days`;
 
   return (
     <>
@@ -69,7 +78,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         <div style={{ fontSize: 13, color: "var(--muted2)", lineHeight: 1.6 }}>
           {data.first_short
             ? <><strong style={{ color: "var(--text)" }}>You could run short on {dayLabel(data.first_short.date)}.</strong> {data.first_short.label} takes your balance to {fmt(data.first_short.balance)}.</>
-            : <><strong style={{ color: "var(--text)" }}>Your balance stays above zero for the next {data.days} days.</strong> The lowest point is {fmt(lowest)} on {shortDay(data.lowest_date)}.</>}
+            : <><strong style={{ color: "var(--text)" }}>Your balance stays above zero {later || custom ? `from ${shortDay(data.from)} to ${shortDay(data.end)}` : `for the next ${data.days} days`}.</strong> The lowest point is {fmt(lowest)} on {shortDay(data.lowest_date)}.</>}
         </div>
       </div>
 
@@ -78,9 +87,11 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
           sub={data.entered ? "as you entered"
             : data.balance_source === "typed" ? `${data.typed.account}, ${updatedAgo(data.typed.updated_at)}${(data.typed.pay_since || []).length ? `, + expected income since (${data.typed.pay_since.map(p => shortDay(p.date)).join(", ")})` : ""}${num(data.typed.paid_since) ? ", less what you've paid since" : ""}`
             : data.statement_date ? `statement of ${shortDay(data.statement_date)}` : "no statement yet"} />
+        {later && <Kpi label={`Balance on ${shortDay(data.from)}`} value={fmt(data.opening_balance)} sub="expected" />}
         <Kpi label="Lowest point" value={fmt(lowest)} sub={shortDay(data.lowest_date)} />
-        <Kpi label="Coming in" value={fmt(data.money_in)} sub={`next ${data.days} days`} />
-        <Kpi label="Going out" value={fmt(data.money_out)} sub={`next ${data.days} days`} />
+        {data.highest != null && <Kpi label="Highest point" value={fmt(data.highest)} sub={shortDay(data.highest_date)} />}
+        <Kpi label="Coming in" value={fmt(data.money_in)} sub={span} />
+        <Kpi label="Going out" value={fmt(data.money_out)} sub={span} />
       </div>
 
       <div className="card" style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
@@ -98,7 +109,23 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
               border: "none", borderRadius: 6, padding: "6px 12px", fontWeight: 600, fontSize: 12, cursor: "pointer", fontFamily: "inherit",
             }}>{r} days</button>
           ))}
+          <button onClick={() => setDays("dates")} aria-pressed={custom} style={{
+            background: custom ? "var(--accent)" : "transparent", color: custom ? "var(--accent-ink)" : "var(--muted2)",
+            border: "none", borderRadius: 6, padding: "6px 12px", fontWeight: 600, fontSize: 12, cursor: "pointer", fontFamily: "inherit",
+          }}>Dates</button>
         </div>
+        {custom && (
+          <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <label style={{ flex: "1 1 140px", fontSize: 11, fontWeight: 600, color: "var(--muted2)" }}>From
+              <input type="date" style={{ ...fieldStyle, marginTop: 5 }} value={from} min={plusDays(0)} onChange={e => setFrom(e.target.value)} />
+            </label>
+            <label style={{ flex: "1 1 140px", fontSize: 11, fontWeight: 600, color: "var(--muted2)" }}>To
+              <input type="date" style={{ ...fieldStyle, marginTop: 5 }} value={to} min={from} max={plusDays(366)} onChange={e => setTo(e.target.value)} />
+            </label>
+            {!rangeOk && <div style={{ flexBasis: "100%", fontSize: 12, color: "#dc2626" }}>Pick a To date after the From date.</div>}
+            {from < plusDays(0) && <div style={{ flexBasis: "100%", fontSize: 12, color: "var(--muted2)" }}>The balance is only known from today, so the run starts today.</div>}
+          </div>
+        )}
         {!data.entered && data.stale && (
           <div style={{ flexBasis: "100%", fontSize: 12, color: "var(--warn-text)" }}>
             Your latest bank statement is old, so enter today's balance for an accurate picture.
@@ -130,8 +157,13 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         </div>
       </div>
 
+      <PayPeriods periods={data.periods || []} fmt={fmt} />
+
       <div className="card" style={{ marginBottom: 10 }}>
         <div className="card-title" style={{ marginBottom: 6 }}>Day by day</div>
+        <div style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 11, fontWeight: 600, color: "var(--muted2)", padding: "4px 0" }}>
+          <div>Item</div><div style={{ textAlign: "right" }}>In</div><div style={{ textAlign: "right" }}>Out</div><div style={{ textAlign: "right" }}>Balance</div>
+        </div>
         {byDay.length === 0 && <div style={{ fontSize: 13, color: "var(--muted2)" }}>Nothing planned. Add your pay and bills in the Recurring tab.</div>}
         {byDay.map((d, i) => {
           const closing = d.items[d.items.length - 1].balance;
@@ -139,16 +171,16 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
             <div key={d.date} style={{ padding: "10px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>{dayLabel(d.date)}</div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: num(closing) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>Balance {fmt(closing)}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: num(closing) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>Ends at {fmt(closing)}</div>
               </div>
               {d.items.map((e, j) => (
-                <div key={`${e.label}-${j}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, padding: "2px 0" }}>
+                <div key={`${e.label}-${j}`} style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, fontSize: 13, padding: "2px 0", alignItems: "baseline" }}>
                   <div style={{ color: "var(--muted2)", minWidth: 0, overflowWrap: "anywhere" }}>
                     {e.label}{e.estimate ? " · estimate" : ""}{e.no_due_day ? " · no due day set" : ""}
                   </div>
-                  <div style={{ fontWeight: 600, color: num(e.amount) > 0 ? "#059669" : "var(--text)", whiteSpace: "nowrap" }}>
-                    {num(e.amount) > 0 ? `+${fmt(e.amount)}` : `-${fmt(-num(e.amount))}`}
-                  </div>
+                  <div style={{ textAlign: "right", fontWeight: 600, color: "#059669", whiteSpace: "nowrap" }}>{num(e.amount) > 0 ? fmt(e.amount) : ""}</div>
+                  <div style={{ textAlign: "right", fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap" }}>{num(e.amount) < 0 ? fmt(-num(e.amount)) : ""}</div>
+                  <div style={{ textAlign: "right", color: num(e.balance) < 0 ? "#dc2626" : "var(--muted2)", whiteSpace: "nowrap" }}>{fmt(e.balance)}</div>
                 </div>
               ))}
             </div>
@@ -160,6 +192,43 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         Roommates' payments aren't shown; shared bills count at your share.
       </div>
     </>
+  );
+}
+
+const COLS = "minmax(0, 1fr) 72px 72px 80px";
+
+// Paycheque by paycheque: before and after each pay, the low and high until the
+// next one, and what's left just before it lands.
+function PayPeriods({ periods, fmt }) {
+  if (!periods.length) return null;
+  const cell = { fontSize: 11, color: "var(--muted2)" };
+  const val = neg => ({ fontSize: 14, fontWeight: 700, color: neg ? "#dc2626" : "var(--text)", marginTop: 2 });
+  return (
+    <div className="card" style={{ marginBottom: 14 }}>
+      <div className="card-title" style={{ marginBottom: 4 }}>Paycheque by paycheque</div>
+      <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 10 }}>What each pay has to cover until the next one lands.</div>
+      {periods.map((p, i) => (
+        <div key={`${p.date}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+              {p.first ? `Until the first payday · ${shortDay(p.date)} – ${shortDay(p.end)}` : `${dayLabel(p.date)} · ${p.label}`}
+            </div>
+            {!p.first && <div style={{ fontSize: 13, fontWeight: 700, color: "#059669" }}>+{fmt(p.pay)}</div>}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10 }}>
+            {!p.first && <div><div style={cell}>Before pay</div><div style={val(num(p.before) < 0)}>{fmt(p.before)}</div></div>}
+            {!p.first && <div><div style={cell}>After pay</div><div style={val(false)}>{fmt(p.after)}</div></div>}
+            <div><div style={cell}>Lowest · {shortDay(p.lowest_date)}</div><div style={val(num(p.lowest) < 0)}>{fmt(p.lowest)}</div></div>
+            <div><div style={cell}>Highest · {shortDay(p.highest_date)}</div><div style={val(false)}>{fmt(p.highest)}</div></div>
+            <div><div style={cell}>{i < periods.length - 1 ? "Left before next pay" : `Left on ${shortDay(p.end)}`}</div><div style={val(num(p.left) < 0)}>{fmt(p.left)}</div></div>
+          </div>
+          <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
+            {fmt(p.out)} going out in {p.bills} payment{p.bills === 1 ? "" : "s"}{p.first ? "" : ` until ${shortDay(p.end)}`}
+            {num(p.in) > 0 ? `, plus ${fmt(p.in)} other income (tips and extras)` : ""}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

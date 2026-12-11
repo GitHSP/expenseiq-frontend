@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { financialPlannerAPI } from "../utils/api";
 
 // Once the month's last paycheque is in: what has to be paid before the next
-// one (card payments by their pay-by date, 5 business days early), next to
+// one (by due date; cards and loans add a tip to pay 3 days before), next to
 // what's in the bank.
 
 const short = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -43,7 +43,7 @@ export default function BeforePayday({ fmt, refreshKey, onOpenPlanner }) {
                 <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{i.label}</span>
                 <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
                   {i.category === "debt_min" || i.category === "debt_extra"
-                    ? `Pay by ${short(i.pay_by)} · due ${short(i.due)}` : `Due ${short(i.due)}`}
+                    ? `Due ${short(i.due)} · better to pay by ${short(i.pay_by)}` : `Due ${short(i.due)}`}
                   {i.this_month ? " · still unpaid this month" : ""}
                 </span>
               </span>

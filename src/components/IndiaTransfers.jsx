@@ -17,10 +17,11 @@ function Transfer({ t, n, fmt }) {
         {n ? `Transfer ${n}` : "One transfer"}
       </div>
       <div style={{ fontSize: 17, fontWeight: 800, margin: "4px 0 2px", color: t.late ? "#d97706" : "var(--text)" }}>
-        {t.late || !t.send_on ? "Send today" : t.from_balance ? "Send now" : `Send ${day(t.send_on)}`}
+        {!t.send_on ? "Send today" : t.from_balance ? (t.late ? "Send today" : "Send now") : `Send ${day(t.send_on)}`}
       </div>
       <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 8 }}>
-        {t.late ? `from your balance · due ${day(t.covers[0].due)}, so it may arrive a day or two late`
+        {t.late && !t.from_balance ? `payday · tight: ${t.covers[0].label} is due ${day(t.covers[0].due)}, use a fast transfer`
+          : t.late ? `from your balance · due ${day(t.covers[0].due)}, so it may arrive a day or two late`
           : t.from_balance ? `from your balance, before ${day(t.send_by)}`
           : `payday · arrives in time (send by ${day(t.send_by)})`}
       </div>
