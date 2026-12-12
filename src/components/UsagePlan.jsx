@@ -22,16 +22,27 @@ export default function UsagePlan({ fmt }) {
   const [busy, setBusy] = useState(false);
   const [stepStart, setStepStart] = useState("90");      // "90%, then 5% less a month"
   const [stepBy, setStepBy] = useState("5");
+  const [filled, setFilled] = useState(null);           // the step Fill in used: carried on past the 6 months shown
 
   useEffect(() => { financialPlannerAPI.getUsagePlan().then(setData).catch(() => setErr("Couldn't load your card usage plan.")); }, []);
   if (!data) return err ? <div className="card" style={{ marginBottom: 12, fontSize: 13, color: "#dc2626" }}>{err}</div> : null;
 
   const months = nextMonths(6);
   const saved = Object.fromEntries(data.plan.map(p => [p.month, p.target]));
-  function startEdit() { setDraft(Object.fromEntries(months.map(m => [m, saved[m] ?? ""]))); setEdit(true); setErr(""); }
+  function startEdit() { setDraft(Object.fromEntries(months.map(m => [m, saved[m] ?? ""]))); setFilled(null); setEdit(true); setErr(""); }
+  const stepValue = (st, by, i) => Math.max(st - by * i, Math.min(st, 30));
   async function save() {
     const targets = {};
     months.forEach(m => { const v = draft[m] === "" ? 0 : Number(draft[m]); if (v !== (saved[m] ?? 0)) targets[m] = v; });
+    if (filled) {
+      // Later months already saved (past the 6 shown) carry on the same step, so an old
+      // plan doesn't jump (e.g. 75% in May, then 60% in June from an earlier plan).
+      Object.keys(saved).filter(m => m > months[months.length - 1]).sort().forEach(m => {
+        const [y0, m0] = months[0].split("-").map(Number), [y1, m1] = m.split("-").map(Number);
+        const v = stepValue(filled.s, filled.b, (y1 - y0) * 12 + (m1 - m0));
+        if (v !== saved[m]) targets[m] = v;
+      });
+    }
     if (!Object.keys(targets).length) { setEdit(false); return; }
     setBusy(true);
     try { setData(await financialPlannerAPI.saveUsagePlan(targets)); setEdit(false); }
@@ -49,7 +60,7 @@ export default function UsagePlan({ fmt }) {
 
       {edit ? (
         <>
-          <div style={{ fontSize: 12, color: "var(--muted2)", margin: "6px 0 10px" }}>The highest share of your card limits to use by the end of each month. Leave a month blank for no target.</div>
+          <div style={{ fontSize: 12, color: "var(--muted2)", margin: "6px 0 10px" }}>The highest share of your card limits to use by the end of each month. Leave a month blank for no target. Fill in also carries the same step through your later months.</div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, marginBottom: 12 }}>
             Start at
             <input className="input" type="number" min="1" max="100" inputMode="numeric" value={stepStart} onChange={e => setStepStart(e.target.value)}
@@ -63,7 +74,8 @@ export default function UsagePlan({ fmt }) {
                 const s = parseInt(stepStart, 10), b = parseInt(stepBy, 10);
                 if (!(s >= 1 && s <= 100 && b >= 1 && b <= 50)) { setErr("Start between 1 and 100%, lower by 1 to 50%."); return; }
                 setErr("");
-                setDraft(Object.fromEntries(months.map((m, i) => [m, String(Math.max(s - b * i, Math.min(s, 30)))])));
+                setDraft(Object.fromEntries(months.map((m, i) => [m, String(stepValue(s, b, i))])));
+                setFilled({ s, b });
               }}>Fill in</button>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
