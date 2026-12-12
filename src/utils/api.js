@@ -634,6 +634,14 @@ export const financialPlannerAPI = {
   saveUsagePlan: async (targets) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify({ targets }),
   })),
+  // "Did I pay extra?": this month per card, and extra payments outside the plan.
+  getExtraPaid: async () => handleResponse(await authFetch(`${FP_URL}/extra-paid/`, { headers: getHeaders(true) })),
+  addExtraPaid: async (body) => handleResponse(await authFetch(`${FP_URL}/extra-paid/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify(body),
+  })),
+  removeExtraPaid: async (id) => handleResponse(await authFetch(`${FP_URL}/extra-paid/${id}/`, {
+    method: "DELETE", headers: getHeaders(true),
+  })),
   getBeforePayday: async () => handleResponse(await authFetch(`${FP_URL}/before-payday/`, { headers: getHeaders(true) })),
   getCredit: async () => handleResponse(await authFetch(`${FP_URL}/credit/`, { headers: getHeaders(true) })),
   addCredit: async (body) => handleResponse(await authFetch(`${FP_URL}/credit/`, {

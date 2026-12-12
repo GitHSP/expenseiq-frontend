@@ -7,6 +7,7 @@ import SpendingLimits              from "../components/SpendingLimits";
 import SavingsGoals                from "../components/SavingsGoals";
 import SavingsOverview             from "../components/SavingsOverview";
 import DebtTrend                   from "../components/DebtTrend";
+import ExtraPaid                   from "../components/ExtraPaid";
 import { financialPlannerAPI }     from "../utils/api";
 import Icon, { IconLabel, stripEmoji } from "../components/Icon";
 import UnitSelect from "../components/UnitSelect";
@@ -802,6 +803,8 @@ export default function FinancialPlanner({
           )}
 
           {/* Checklist items */}
+          <ExtraPaid fmt={v => fmt(v)} toCAD={v => money.toCAD(v)} refreshKey={checklist}
+            onChanged={() => onPlannerChanged()} />
           {checklist.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon"><Icon name="list-checks" size={40} strokeWidth={1.5} /></div>
