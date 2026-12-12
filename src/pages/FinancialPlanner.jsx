@@ -116,6 +116,12 @@ export default function FinancialPlanner({
     return () => { live = false; };
   }, [debts]);
   const whole = v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "");
+  // How the Planner pays the cards (usage targets or highest rate first), for the wording below.
+  const [cardStrategy, setCardStrategy] = useState(null);
+  useEffect(() => { financialPlannerAPI.getUsagePlan().then(d => setCardStrategy(d.strategy || "avalanche")).catch(() => {}); }, [debts]);
+  // What the cards owe now (the same balances as the cards below and Aurora); the chart is by statement.
+  const cardsNow = debts.filter(d => d.is_active && d.debt_type === "credit_card")
+                        .reduce((t, d) => t + (parseFloat(d.current_balance) || 0), 0);
   const [showDebtForm, setShowDebtForm] = useState(false);
   const [editingDebt,  setEditingDebt]  = useState(null);
   const [showItemForm, setShowItemForm] = useState(false);
@@ -371,7 +377,7 @@ export default function FinancialPlanner({
       {/* ── Page header ── */}
       <div style={{ marginBottom:24 }}>
         <div className="page-title">Financial Planner</div>
-        <div className="page-sub">Avalanche debt payoff · Monthly checklist · Emergency fund</div>
+        <div className="page-sub">{cardStrategy === "usage" ? "Card usage plan" : "Avalanche debt payoff"} · Monthly checklist · Emergency fund</div>
       </div>
 
       {/* ── Auto rollover notification ── */}
@@ -453,7 +459,12 @@ export default function FinancialPlanner({
             <div className="card" style={{ marginBottom:16 }}>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:8 }}>
                 <span style={{ fontSize:13, fontWeight:600, color:"var(--muted)" }}>All cards</span>
-                <span style={{ fontSize:20, fontWeight:700 }}>{whole(cardHistory.total[cardHistory.total.length - 1].balance)}</span>
+                <span style={{ fontSize:20, fontWeight:700 }}>{whole(cardsNow)}</span>
+              </div>
+              <div style={{ fontSize:12, color:"var(--muted)", textAlign:"right" }}>
+                owed now · the line is each month's statements
+                {Math.abs(cardsNow - parseFloat(cardHistory.total[cardHistory.total.length - 1].balance)) >= 1 &&
+                  <> (last: {whole(cardHistory.total[cardHistory.total.length - 1].balance)})</>}
               </div>
               <DebtTrend points={cardHistory.total} fmt={whole} height={70} endLabel="as of" />
             </div>
@@ -464,7 +475,9 @@ export default function FinancialPlanner({
                 ? <>Urgent first ({urgentDebts.map(d => d.name).join(", ")}), then highest interest
                     {setDebtOrder && <button className="btn-ghost" style={{ padding:"4px 8px", fontSize:12, color:"var(--accent-text)" }}
                       onClick={() => setDebtOrder(null).catch(e => showMsg(e.message))}>Clear urgent</button>}</>
-                : "Highest interest first (saves the most). Tap \"Pay first\" on up to 3 urgent debts."}
+                : cardStrategy === "usage"
+                  ? "Cards: paid down to this month's usage target (see Limits). Other debts: highest interest first. Tap \"Pay first\" on up to 3 urgent debts."
+                  : "Highest interest first (saves the most). Tap \"Pay first\" on up to 3 urgent debts."}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
               {(debts.length > 0 || recurring.length > 0) && (
