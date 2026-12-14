@@ -20,6 +20,7 @@ export default function UsagePlan({ fmt }) {
   const [draft, setDraft] = useState({});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openMonth, setOpenMonth] = useState(null);     // month-by-month row opened to show each card
   const [stepStart, setStepStart] = useState("90");      // the rule: start, lower by, stop at
   const [stepBy, setStepBy] = useState("3");
   const [stopAt, setStopAt] = useState("30");
@@ -200,22 +201,61 @@ export default function UsagePlan({ fmt }) {
           {(data.months || []).length > 1 && (
             <div style={{ marginTop: 14 }}>
               <div style={eyebrow}>Month by month, interest included</div>
-              {data.months.map((m, i) => (
-                <div key={m.month} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid var(--subtle2)" }}>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{monthName(m.month)}{m.target ? ` · ${m.target}%` : ""}</span>
-                    <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
-                      {i === 0 ? "This month's interest is already in your balances" : `+ ${fmt(Number(m.interest_added))} interest`}
-                      {" · "}ends at {Math.round(m.usage_after)}%
+              {data.months.map((m, i) => {
+                const open = openMonth === m.month;
+                // This month: what the Planner has for each card (paid and still to pay); later months: the plan.
+                const thisMonth = i === 0 && (data.planner_payments || []).length
+                  ? Object.fromEntries(data.planner_payments.map(p => [p.name, p])) : null;
+                const names = Object.keys(m.cards || {});
+                return (
+                <div key={m.month} style={{ borderTop: "1px solid var(--subtle2)" }}>
+                  <button type="button" onClick={() => setOpenMonth(open ? null : m.month)} aria-expanded={open}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "8px 0", width: "100%",
+                             background: "transparent", border: "none", color: "inherit", textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{monthName(m.month)}{m.target ? ` · ${m.target}%` : ""}</span>
+                      <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
+                        {i === 0 ? "This month's interest is already in your balances" : `+ ${fmt(Number(m.interest_added))} interest`}
+                        {" · "}ends at {Math.round(m.usage_after)}%
+                      </span>
                     </span>
-                  </span>
-                  <span style={{ fontSize: 15, fontWeight: 800, whiteSpace: "nowrap" }}>
-                    {m.target ? (Number(m.pay_off) > 0 ? `Pay ${fmt(Number(m.pay_off))} off` : "On track") : "No target"}
-                  </span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 800, whiteSpace: "nowrap" }}>
+                      {m.target ? (Number(m.pay_off) > 0 ? `Pay ${fmt(Number(m.pay_off))} off` : "On track") : "No target"}
+                      <span style={{ fontSize: 12, color: "var(--muted2)" }}>{open ? "▲" : "▼"}</span>
+                    </span>
+                  </button>
+                  {open && names.length > 0 && (
+                    <div style={{ background: "var(--subtle)", borderRadius: 8, padding: "4px 12px", marginBottom: 8 }}>
+                      {names.map(name => {
+                        const card = (data.cards || []).find(c => c.name === name);
+                        const limit = card && card.limit ? Number(card.limit) : 0;
+                        const after = Number(m.cards[name]);
+                        const planned = thisMonth?.[name];
+                        const pay = planned ? Number(planned.planned) : Number((m.pays || {})[name] || 0);
+                        return (
+                          <div key={name} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--subtle2)", fontSize: 13 }}>
+                            <span style={{ minWidth: 0 }}>
+                              <span style={{ display: "block", fontWeight: 600 }}>{name}</span>
+                              <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
+                                ends at {fmt(after)}{limit ? ` · ${Math.round(after / limit * 100)}% of ${fmt(limit)}` : ""}
+                              </span>
+                            </span>
+                            <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                              <span style={{ display: "block", fontWeight: 800 }}>{pay > 0 ? `Pay ${fmt(pay)}` : "Nothing"}</span>
+                              {planned && <span style={{ display: "block", fontSize: 11, color: Number(planned.left) <= 0 ? "#059669" : "var(--muted2)" }}>
+                                {Number(planned.left) <= 0 ? "Paid ✓" : `${fmt(Number(planned.left))} left`}
+                              </span>}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
               <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
-                Glacier adds a month's interest to each card when the month starts. An estimate: new spending isn't counted.
+                Tap a month to see what each card gets. Glacier adds a month's interest to each card when the month starts. An estimate: new spending isn't counted.
               </div>
             </div>
           )}
