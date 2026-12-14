@@ -15,6 +15,7 @@ import { CATEGORIES, MONTHS } from "../constants/categories";
 import { INCOME_CATEGORIES }  from "../hooks/useIncome";
 import { isSameMonth }        from "../utils/helpers";
 import { accountsAPI, financialPlannerAPI } from "../utils/api";
+import { monthShare, sharedByOf, useSharing } from "../utils/sharing";
 
 const TOOLTIP_STYLE = {
   background:   "var(--card)",
@@ -100,23 +101,7 @@ export default function Dashboard({
   const now = new Date();
   // Roommates' shares of rent and bills (Accounts → Rules, "pays their share
   // of my bills") aren't income: they lower what the user really spent.
-  const [sharing, setSharing] = useState({ matchers: [], billRules: 0, byMonth: {}, months: {}, transfers: [] });
-  const [sharingKey, setSharingKey] = useState(0);        // bumped after picking which transfers are for bills
-  useEffect(() => {
-    let live = true;
-    Promise.all([accountsAPI.rules().catch(() => ({ rules: [] })), accountsAPI.summary().catch(() => ({ months: [] }))])
-      .then(([r, s]) => {
-        if (!live) return;
-        setSharing({
-          matchers:  (r.rules || []).filter(x => x.treat_as === "shared").map(x => x.match.toLowerCase()),
-          billRules: (r.rules || []).filter(x => x.treat_as === "bill").length,
-          byMonth:   Object.fromEntries((s.months || []).map(m => [m.month, parseFloat(m.shared_by_others) || 0])),
-          months:    Object.fromEntries((s.months || []).map(m => [m.month, m])),
-          transfers: s.shared_transfers || [],
-        });
-      });
-    return () => { live = false; };
-  }, [refreshKey, sharingKey]);
+  const [sharing, refreshSharing] = useSharing(refreshKey);
   const [notOnStatement, setNotOnStatement] = useState(null);
   useEffect(() => {
     let live = true;
@@ -147,18 +132,12 @@ export default function Dashboard({
     isSameMonth(e.date, currentMonth, currentYear)
   );
 
-  const monthInc = incomes.filter(i =>
-    isSameMonth(i.date, currentMonth, currentYear)
-  );
-  const sharedBy = i => sharing.matchers.filter(m => `${i.title} ${i.notes || ""}`.toLowerCase().includes(m))
-    .sort((a, b) => b.length - a.length)[0];
+  const sharedBy = sharedByOf(sharing);
+  const grossExpenses = thisMonthExp.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+  // Your share of this month, worked out as Analytics → Spending does.
+  const { ym, monthInc, typedShared, sharedTotal, atShare, own: totalExpenses } =
+    monthShare(sharing, incomes, currentMonth, currentYear, grossExpenses);
   const thisMonthInc   = monthInc.filter(i => !sharedBy(i));
-  const sharedInc      = monthInc.filter(i => sharedBy(i));
-  // Entries saved from statements are already in the statement figures below;
-  // only typed-in ones are added on top.
-  const typedShared    = sharedInc.filter(i => !/^Imported from/.test(i.notes || ""));
-  const ym             = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
-  const sharedTotal    = typedShared.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0) + (sharing.byMonth[ym] || 0);
   // Who paid what toward the shared bills, and the bills themselves.
   const monthShares = { ...(sharing.months[ym]?.shared_by || {}) };
   for (const i of typedShared) {
@@ -169,7 +148,6 @@ export default function Dashboard({
   const billsTotal = Object.values(monthBills).reduce((s, v) => s + (parseFloat(v) || 0), 0);
   // With "My share" set on the bills, their expenses are already your share;
   // roommates' money just pays you back (not subtracted again).
-  const atShare    = !!sharing.months[ym]?.bills_at_share;
   const myShares   = sharing.months[ym]?.my_shares || {};
   const myShare    = Object.values(myShares).reduce((s, v) => s + (parseFloat(v) || 0), 0);
   const owedToYou  = billsTotal - myShare;                     // what roommates should cover
@@ -177,8 +155,6 @@ export default function Dashboard({
   const transferIncome = sharing.matchers.length === 0 && thisMonthInc.some(i => /e-?transfer|interac/i.test(`${i.title} ${i.notes || ""}`));
 
   // ── Totals ──
-  const grossExpenses = thisMonthExp.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-  const totalExpenses = atShare ? grossExpenses : Math.max(grossExpenses - sharedTotal, 0);    // your own share
   const totalIncome   = thisMonthInc.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
   // Planner payments already ticked that the chequing statement doesn't show yet:
   // the money has gone, so it comes off what's left until the statement arrives.
@@ -429,7 +405,7 @@ export default function Dashboard({
               )}
             </div>
           </div>
-          <SortTransfers transfers={sharing.transfers || []} ym={ym} fmt={fmt} onChanged={() => setSharingKey(k => k + 1)} />
+          <SortTransfers transfers={sharing.transfers || []} ym={ym} fmt={fmt} onChanged={refreshSharing} />
           {atShare && billsTotal > 0 && (
             <div style={{ fontSize:13, marginTop:12, paddingTop:10, borderTop:"1px solid var(--subtle2)", display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:6 }}>
               <span>Roommates' part {fmt(owedToYou)} · they paid {fmt(sharedTotal)}</span>

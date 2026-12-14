@@ -5,6 +5,7 @@ import {
 } from "recharts";
 import { CATEGORIES, MONTHS } from "../constants/categories";
 import { isSameMonth }         from "../utils/helpers";
+import { monthShare, useSharing } from "../utils/sharing";
 import Icon, { CategoryIcon } from "../components/Icon";
 import YourPlan from "../components/YourPlan";
 import MonthRecap from "../components/MonthRecap";
@@ -33,7 +34,7 @@ const tdStyle = {
   borderBottom:"1px solid var(--subtle2)", verticalAlign:"middle",
 };
 
-export default function Analytics({ expenses, formatAmount, getRate, currency }) {
+export default function Analytics({ expenses, incomes = [], formatAmount, getRate, currency }) {
   const now          = new Date();
   const currentMonth = now.getMonth();
   const currentYear  = now.getFullYear();
@@ -41,6 +42,7 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
   const [page,          setPage]          = useState("spending");
   const [selectedCat,   setSelectedCat]   = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
+  const [sharing] = useSharing();                       // roommates' shares: totals are your share, as on the Dashboard
 
   const fmt = v => formatAmount
     ? formatAmount(parseFloat(v) || 0)
@@ -123,17 +125,24 @@ export default function Analytics({ expenses, formatAmount, getRate, currency })
       {(() => {
         const sum = list => list.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
         const lastM = currentMonth === 0 ? 11 : currentMonth - 1, lastY = currentMonth === 0 ? currentYear - 1 : currentYear;
-        const thisTotal = sum(thisMonthExp), lastTotal = sum(expenses.filter(e => isSameMonth(e.date, lastM, lastY)));
+        // Your share, as the Dashboard's Spending shows it: roommates' money toward the bills comes off.
+        const thisM = monthShare(sharing, incomes, currentMonth, currentYear, sum(thisMonthExp));
+        const lastM_ = monthShare(sharing, incomes, lastM, lastY, sum(expenses.filter(e => isSameMonth(e.date, lastM, lastY))));
+        const thisTotal = thisM.own, lastTotal = lastM_.own;
+        const roommates = m => (m.sharedTotal > 0 && !m.atShare
+          ? <div style={{ fontSize:11, color:"var(--muted2)", marginTop:2 }}>your share · roommates paid {fmt(m.sharedTotal)}</div> : null);
         const biggest = [...catSpend].sort((a, b) => b.spent - a.spent)[0];
         return (
           <div className="card" style={{ marginBottom:16, display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:12 }}>
             <div>
               <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>{MONTHS[currentMonth]} so far</div>
               <div style={{ fontSize:24, fontWeight:800 }}>{fmt(thisTotal)}</div>
+              {roommates(thisM)}
             </div>
             <div>
               <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>All of {MONTHS[lastM]}</div>
               <div style={{ fontSize:24, fontWeight:800, color:"var(--muted)" }}>{fmt(lastTotal)}</div>
+              {roommates(lastM_)}
             </div>
             {biggest && <div>
               <div style={{ fontSize:12, fontWeight:600, color:"var(--muted2)" }}>Most on</div>

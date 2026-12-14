@@ -461,6 +461,7 @@ async function handleLogout() {
         return (
           <Analytics
             expenses={expenses}
+            incomes={incomes}
             formatAmount={formatAmount}
             getRate={getRate}
             currency={currency}

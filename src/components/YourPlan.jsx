@@ -155,6 +155,8 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const payDownGoal = num(payDownCad);
   const payDownMonth = payDownGoal > 0 ? (s.balances || []).findIndex(b => chosenTotal - b >= payDownGoal) + 1 : 0;
   const usageMode = strategy === "usage";
+  // On the usage plan the card usage months come from the Planner's own card plan (as the Debt plan and Aurora).
+  const fromPlanner = usageMode && !!plan.planner_utilization;
   const choice = on => ({
     ...tapStyle, flex: "1 1 160px", textAlign: "left", borderRadius: 10, padding: "10px 12px", minHeight: 44,
     background: on ? "var(--accent-bg)" : "transparent", color: on ? "var(--accent-text)" : "var(--text)",
@@ -280,18 +282,20 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             </div>
           </Details>
 
-          {s.utilization && withLimits.length > 0 && (
+          {(usage => usage && withLimits.length > 0 && (
             <Details title="Card usage, card by card" sub={overall !== null ? `${Math.round(overall)}% of your limits used now` : undefined}>
               <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>
                 The amount to pay down and when you'd get there. Under 30% is the common credit score guideline.
+                {fromPlanner ? " The months follow your card usage plan, the same as the Debt plan and Aurora."
+                             : " The months are an estimate paying highest interest first."}
                 {noLimit > 0 && " Cards without a limit in the Planner aren't included."}
               </div>
-              <UsageRow name="All cards" percent={overall} hits={s.utilization.overall} targets={plan.utilization_targets} fmt={fmt} strong />
-              {withLimits.map(d => (
-                <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={s.utilization.cards[d.id]} targets={plan.utilization_targets} fmt={fmt} />
+              <UsageRow name="All cards" percent={overall} hits={usage.overall} targets={plan.utilization_targets} fmt={fmt} strong />
+              {withLimits.map(d => usage.cards[d.id] && (
+                <UsageRow key={d.id} name={d.name} percent={d.utilization} hits={usage.cards[d.id]} targets={plan.utilization_targets} fmt={fmt} />
               ))}
             </Details>
-          )}
+          ))(fromPlanner ? plan.planner_utilization : s.utilization)}
 
           <Details title="Debts to include" sub={selected.length === allIds.length ? "All debts" : `${selected.length} of ${allIds.length} debts`}>
             <DebtPicker debts={plan.all_debts} selected={selected} other={plan.other_payments} fmt={fmt} onChange={chooseDebts} plain />
