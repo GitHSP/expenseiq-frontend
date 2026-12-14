@@ -935,7 +935,7 @@ body.dark .aurora-important { color: #f87171; }
   .aurora-bubble.bot  { max-width: 100%; }
   /* Tables wrap instead of running off the screen. */
   .aurora-table { font-size: 12px !important; }
-  .aurora-table th, .aurora-table td { white-space: normal !important; padding: 4px 6px 4px 0 !important; }
+  .aurora-table th, .aurora-table td { white-space: normal !important; padding: 4px 6px 4px 0 !important; min-width: 4.5em; }
 }
 @media (display-mode: standalone) and (max-width: 768px) {
   .aurora { padding-bottom: max(calc(10px + env(safe-area-inset-bottom, 0px)), 22px); }

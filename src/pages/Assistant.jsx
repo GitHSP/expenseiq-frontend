@@ -168,7 +168,7 @@ function RichText({ text }) {
     if (b.type === "table") {
       return (
         <div key={i} style={{ overflowX: "auto", margin: "6px 0" }}>
-          <table className="aurora-table" style={{ borderCollapse: "collapse", fontSize: 13, width: "100%" }}>
+          <table className="aurora-table" style={{ borderCollapse: "collapse", fontSize: 13, width: "max-content", minWidth: "100%" }}>
             <tbody>
               {b.rows.map((r, ri) => (
                 <tr key={ri} style={{ borderTop: ri ? "1px solid var(--subtle2)" : "none" }}>
@@ -176,7 +176,9 @@ function RichText({ text }) {
                     const Cell = ri === 0 ? "th" : "td";
                     return (
                       <Cell key={ci} style={{ padding: "4px 8px 4px 0", textAlign: ci && /^[-−]?[A-Z$€£₹]*\$?[\d,.]+/.test(c) ? "right" : "left",
-                                             fontWeight: ri === 0 ? 700 : 400, whiteSpace: ci ? "nowrap" : "normal" }}>
+                                             fontWeight: ri === 0 ? 700 : 400, whiteSpace: ci ? "nowrap" : "normal",
+                                             // never squeeze a column to a letter a line: wrap at spaces, else scroll sideways
+                                             wordBreak: "normal", overflowWrap: "normal", minWidth: ci ? undefined : "8em", maxWidth: ci ? undefined : "22em" }}>
                         <Inline text={c} />
                       </Cell>
                     );
