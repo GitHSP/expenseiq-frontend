@@ -65,6 +65,10 @@ export default function UsagePlan({ fmt }) {
   }
 
   const target = data.this_month_target;
+
+  // This month's card payments as the Planner has them (ticked = paid).
+  const planner = (data.planner_payments || []).length ? data.planner_payments : null;
+  const plannerLeft = planner ? planner.reduce((t, p) => t + Math.max(Number(p.left), 0), 0) : 0;
   return (
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
@@ -126,6 +130,44 @@ export default function UsagePlan({ fmt }) {
           )}
           {target ? (
             <>
+              {planner ? (
+                <>
+                  <div style={{ fontSize: 14, marginTop: 10 }}>
+                    Cards at <b>{Math.round(data.usage_percent)}%</b> now, target <b>{target}%</b> this month.{" "}
+                    {plannerLeft > 0
+                      ? <>After the {fmt(plannerLeft)} still to pay they end at <b>{Math.round(data.usage_after_planner)}%</b>.</>
+                      : <>Everything's paid.</>}{" "}
+                    {data.on_track_with_planner ? <span style={{ color: "#059669", fontWeight: 600 }}>On track.</span>
+                      : <span style={{ color: "var(--warn-text)", fontWeight: 600 }}>Still over the target.</span>}
+                  </div>
+                  <div style={{ marginTop: 10 }}>
+                    <div style={eyebrow}>This month's card payments (from the Planner)</div>
+                    {planner.map(p => {
+                      const left = Number(p.left), done = left <= 0;
+                      return (
+                        <div key={p.debt_id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: "1px solid var(--subtle2)" }}>
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{p.name}</span>
+                            <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
+                              {p.items.map(i => `${(i.label.startsWith(p.name) ? i.label.slice(p.name.length).trim() : i.label) || "Payment"} ${fmt(Number(i.amount))}${i.paid ? " ✓" : ""}`).join(" · ")}
+                              {p.due_day ? ` · due the ${ordinal(p.due_day)}` : ""}
+                            </span>
+                          </span>
+                          <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                            <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: done ? "#059669" : "var(--text)" }}>
+                              {done ? `Paid ${fmt(Number(p.paid))}` : `${fmt(left)} left`}
+                            </span>
+                            {!done && Number(p.paid) > 0 && <span style={{ display: "block", fontSize: 11, color: "var(--muted2)" }}>{fmt(Number(p.paid))} paid</span>}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 6 }}>
+                      The same payments as the Planner's checklist; tick them there or in Upcoming. ✓ = paid.
+                    </div>
+                  </div>
+                </>
+              ) : (<>
               <div style={{ fontSize: 14, marginTop: 10 }}>
                 Cards at <b>{Math.round(data.usage_percent)}%</b> now, target <b>{target}%</b> this month.{" "}
                 {data.on_track ? <span style={{ color: "#059669", fontWeight: 600 }}>You're under it.</span>
@@ -152,6 +194,7 @@ export default function UsagePlan({ fmt }) {
                   </div>
                 </div>
               )}
+              </>)}
             </>
           ) : <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 8 }}>No target for this month.</div>}
           {(data.months || []).length > 1 && (
