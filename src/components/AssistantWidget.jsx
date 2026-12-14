@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Assistant from "../pages/Assistant";
 import { setChatUser } from "../utils/chatDb";
 import Icon from "./Icon";
@@ -15,6 +15,34 @@ export default function AssistantWidget({ onActionsTaken, userId }) {
     setWide(w => { try { localStorage.setItem("glacier_aurora_wide", w ? "0" : "1"); } catch {} return !w; });
   }
 
+  // Desktop: the panel widens by itself to fit the widest table in the chat (up to the
+  // screen), and goes back to its normal width when the chat has no tables. Phones are
+  // full screen already, so tables scroll sideways there.
+  const panel = useRef(null);
+  const [fitWidth, setFitWidth] = useState(null);
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (window.innerWidth <= 768) { setFitWidth(null); return; }
+        const wraps = [...el.querySelectorAll(".aurora-table")].map(t => t.parentElement);
+        if (!wraps.length) { setFitWidth(null); return; }
+        const over = Math.max(0, ...wraps.map(w => w.scrollWidth - w.clientWidth));
+        if (over <= 1) return;                                   // everything fits
+        const max = window.innerWidth - 48;
+        setFitWidth(Math.min(max, Math.ceil(el.getBoundingClientRect().width + over / 0.92 + 16)));
+      });
+    };
+    const watch = new MutationObserver(measure);
+    watch.observe(el, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => { watch.disconnect(); window.removeEventListener("resize", measure); cancelAnimationFrame(frame); };
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
@@ -29,6 +57,8 @@ export default function AssistantWidget({ onActionsTaken, userId }) {
         role="dialog"
         aria-label="Aurora assistant"
         aria-hidden={!open}
+        ref={panel}
+        style={fitWidth && !wide ? { "--aurora-fit": `${fitWidth}px` } : undefined}
       >
         <Assistant onActionsTaken={onActionsTaken} onClose={() => setOpen(false)} wide={wide} onToggleWide={toggleWide} />
       </div>

@@ -772,7 +772,7 @@ select.input option { background: var(--card); color: var(--text); }
   position: fixed;
   right: 24px;
   bottom: 92px;
-  width: 400px;
+  width: max(400px, var(--aurora-fit, 400px));      /* widens to fit a big table (AssistantWidget) */
   height: min(620px, calc(100vh - 120px));
   background: var(--card);
   border: 1px solid var(--border);
@@ -783,7 +783,7 @@ select.input option { background: var(--card); color: var(--text); }
   opacity: 0;
   visibility: hidden;
   transform: translateY(12px);
-  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s, width 0.2s ease;
 }
 .assistant-panel.open { opacity: 1; visibility: visible; transform: translateY(0); }
 /* Bigger: most of the screen, so wide tables fit (the button in Aurora's header). */
