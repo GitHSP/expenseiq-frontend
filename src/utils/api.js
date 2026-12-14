@@ -713,6 +713,10 @@ export const financialPlannerAPI = {
     const res = await authFetch(`${FP_URL}/outlook/?${q}`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
   },
+  getFunds:   async () => handleResponse(await authFetch(`${FP_URL}/funds/`, { headers: getHeaders(true) })),
+  addFund:    async (data) => handleResponse(await authFetch(`${FP_URL}/funds/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify(data) })),
+  updateFund: async (id, data) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "PATCH", headers: getHeaders(true), body: JSON.stringify(data) })),
+  deleteFund: async (id) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "DELETE", headers: getHeaders(true) })),
   getInvestRoom: async () => handleResponse(await authFetch(`${FP_URL}/invest-room/`, { headers: getHeaders(true) })),
   getNetWorth: async () => {
     const res = await authFetch(`${FP_URL}/net-worth/`, { method: "GET", headers: getHeaders(true) });
