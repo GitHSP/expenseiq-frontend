@@ -14,7 +14,7 @@ import Icon, { CategoryIcon } from "../components/Icon";
 import { CATEGORIES, MONTHS } from "../constants/categories";
 import { INCOME_CATEGORIES }  from "../hooks/useIncome";
 import { isSameMonth }        from "../utils/helpers";
-import { accountsAPI }        from "../utils/api";
+import { accountsAPI, financialPlannerAPI } from "../utils/api";
 
 const TOOLTIP_STYLE = {
   background:   "var(--card)",
@@ -117,6 +117,12 @@ export default function Dashboard({
       });
     return () => { live = false; };
   }, [refreshKey, sharingKey]);
+  const [notOnStatement, setNotOnStatement] = useState(null);
+  useEffect(() => {
+    let live = true;
+    financialPlannerAPI.getNotOnStatement().then(d => { if (live) setNotOnStatement(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [refreshKey]);
   const [activeCard, setActiveCard] = useState(null);
   // Month being viewed — defaults to this month; past months matter once
   // last month's statements are imported.
@@ -174,7 +180,10 @@ export default function Dashboard({
   const grossExpenses = thisMonthExp.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
   const totalExpenses = atShare ? grossExpenses : Math.max(grossExpenses - sharedTotal, 0);    // your own share
   const totalIncome   = thisMonthInc.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
-  const netBalance    = totalIncome - totalExpenses;
+  // Planner payments already ticked that the chequing statement doesn't show yet:
+  // the money has gone, so it comes off what's left until the statement arrives.
+  const pending       = isCurrent ? (parseFloat(notOnStatement?.total) || 0) : 0;
+  const netBalance    = totalIncome - totalExpenses - pending;
   const savingsRate   = totalIncome > 0 ? ((netBalance / totalIncome) * 100).toFixed(1) : 0;
   const dailyAvg      = dayOfMonth > 0 ? (totalExpenses / dayOfMonth).toFixed(2) : 0;
 
@@ -298,6 +307,13 @@ export default function Dashboard({
             {whole(totalExpenses)} spent of {whole(totalIncome)} income
           </span>
         </div>
+        {pending > 0 && (
+          <div style={{ fontSize:12, color:"var(--muted)", marginTop:6 }}>
+            Also takes off {whole(pending)} ticked in the Planner
+            ({notOnStatement.items.length} {notOnStatement.items.length === 1 ? "payment" : "payments"}), not on a bank statement yet.
+            {" "}It moves to spending when you upload the statement{notOnStatement.through ? ` (the last one ends ${notOnStatement.through})` : ""}.
+          </div>
+        )}
       </div>
 
       {/* Spending through the month, with income as the line not to cross */}
