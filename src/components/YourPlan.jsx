@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Icon from "./Icon";
 import UsagePlan from "./UsagePlan";
 import { financialPlannerAPI } from "../utils/api";
@@ -8,7 +7,8 @@ import { financialPlannerAPI } from "../utils/api";
 // each month and where the extra goes. Everything else opens on demand.
 // The server does the sums, in CAD; this shows them in the app's currency.
 const YEARS = [1, 2, 3, 4, 5, 7, 10, 15];
-const SCENARIOS = { planner: "Your Planner", pay: "Actual spending", pace: "Your amount", goal: "Your goal", minimums: "Minimums only" };
+// "Actual spending", "Your amount" and "Minimums only" were taken out (2026-12): the Planner is the plan.
+const SCENARIOS = { planner: "Your Planner", goal: "Your goal" };
 const num = v => parseFloat(v) || 0;
 
 function load(key) {
@@ -57,9 +57,9 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
 
   // Saved in CAD, so they follow the app's currency.
   const [years, setYears] = useState(() => parseInt(load("glacier_plan_years"), 10) || 3);
-  const [budgetCad, setBudgetCad] = useState(() => load("glacier_plan_budget"));
+  // "Your amount" is gone: an amount typed for it before is forgotten.
+  useEffect(() => { save("glacier_plan_budget", null); }, []);
   const [hourlyCad, setHourlyCad] = useState(() => load("glacier_plan_hourly"));
-  const [budgetText, setBudgetText] = useState("");
   const [hourlyText, setHourlyText] = useState("");
   const [chosen, setChosen] = useState(null);       // the scenario shown
   const [debtIds, setDebtIds] = useState(() => load("glacier_plan_debts") || "");   // "" = all
@@ -79,14 +79,12 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const [whatif, setWhatif] = useState({ hours: "", cut: "", lump: "" });
   const [plan, setPlan] = useState(null);
   const [updating, setUpdating] = useState(false);
-  const [worth, setWorth] = useState(null);
   const [error, setError] = useState("");
 
   const whatifExtraCad = Math.max(num(whatif.hours) * num(hourlyCad) * 52 / 12 + num(whatif.cut) / rate, 0);
   const whatifLumpCad = Math.max(num(whatif.lump) / rate, 0);
   const typed = cad => (cad === null || cad === "" ? "" : String(Math.round(num(cad) * rate * 100) / 100));
   useEffect(() => {
-    setBudgetText(typed(budgetCad));
     setHourlyText(typed(hourlyCad));
     setPayDownText(typed(payDownCad));
     // Only when the currency changes: typing mustn't rewrite the box.
@@ -105,19 +103,13 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
     let live = true;
     setUpdating(true);
     const timer = setTimeout(() => {
-      financialPlannerAPI.getOutlook({ targetMonths: years * 12, budget: budgetCad, debts: debtIds,
+      financialPlannerAPI.getOutlook({ targetMonths: years * 12, debts: debtIds,
                                        whatifExtra: whatifExtraCad, whatifLump: whatifLumpCad })
         .then(p => { if (live) { setPlan(p); setError(""); setUpdating(false); } })
         .catch(() => { if (live) { setError("Couldn't load your plan. Try again in a moment."); setUpdating(false); } });
     }, 250);
     return () => { live = false; clearTimeout(timer); };
-  }, [years, budgetCad, debtIds, whatifExtraCad, whatifLumpCad]);
-
-  useEffect(() => {
-    let live = true;
-    financialPlannerAPI.getNetWorth().then(w => { if (live) setWorth(w); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  }, [years, debtIds, whatifExtraCad, whatifLumpCad]);
 
   if (error && !plan) return <div className="card" style={{ color: "#dc2626", fontSize: 13 }}>{error}</div>;
   if (!plan) return <div className="card" style={{ color: "var(--muted2)", fontSize: 13 }}>Working out your plan...</div>;
@@ -133,8 +125,8 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   }
 
   const basis = plan.basis;
-  const tabs = Object.keys(SCENARIOS).filter(id => id !== "pace" || basis.entered);
-  const view = tabs.includes(chosen) ? chosen : (basis.entered ? "pace" : "planner");
+  const tabs = Object.keys(SCENARIOS);
+  const view = tabs.includes(chosen) ? chosen : "planner";
   const s = plan.scenarios[view];
   const goal = plan.scenarios.goal;
   const source = basis.source === "statements"
@@ -229,11 +221,6 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                 This date is worked out paying highest interest first. The card usage plan above spreads the money across the cards, so it can take a little longer.
               </div>
             )}
-            {view === "pay" && basis.estimated_budget <= 0 && !basis.entered && (
-              <div style={{ fontSize: 12, color: "var(--warn-text)", marginTop: 10, lineHeight: 1.5 }}>
-                Spending ({fmt(basis.living)}) looks higher than pay ({fmt(basis.pay)}). Your own transfers may be counted as spending, so check Accounts → Rules.
-              </div>
-            )}
           </div>
 
           {/* Each debt (the card usage plan has its own list) */}
@@ -300,7 +287,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
           <Details title="Debts to include" sub={selected.length === allIds.length ? "All debts" : `${selected.length} of ${allIds.length} debts`}>
             <DebtPicker debts={plan.all_debts} selected={selected} other={plan.other_payments} fmt={fmt} onChange={chooseDebts} plain />
           </Details>
-          <Details title="Change my goal or amount" sub={`Goal: ${years} year${years === 1 ? "" : "s"}${basis.entered ? `, paying ${fmt(basis.budget + num(plan.other_payments))} a month` : ""}`}>
+          <Details title="Change my goal" sub={`Goal: ${years} year${years === 1 ? "" : "s"}`}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               <div style={{ flex: "1 1 130px" }}>
                 <label style={labelStyle} htmlFor="plan-years">Goal: debt-free in</label>
@@ -308,12 +295,6 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                   onChange={e => { const y = parseInt(e.target.value, 10); setYears(y); save("glacier_plan_years", String(y)); }}>
                   {YEARS.map(y => <option key={y} value={y}>{y} year{y === 1 ? "" : "s"}</option>)}
                 </select>
-              </div>
-              <div style={{ flex: "1 1 170px" }}>
-                <label style={labelStyle} htmlFor="plan-budget">Total I can pay on all debts ({currency}/month)</label>
-                <input id="plan-budget" type="number" min="0" inputMode="decimal" style={fieldStyle} value={budgetText}
-                  placeholder={`Minimums are ${Math.round(num(plan.debts_need) * rate)}`}
-                  onChange={e => changeMoney(e.target.value, setBudgetText, setBudgetCad, "glacier_plan_budget")} />
               </div>
               <div style={{ flex: "1 1 130px" }}>
                 <label style={labelStyle} htmlFor="plan-hourly">Take-home per hour ({currency})</label>
@@ -338,47 +319,10 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             ]} />
           </Details>
 
-          <Details title={`Income needed to finish by ${monthYear(goal.date)}`} sub={`${fmt(plan.goal.planner_income_needed)} a month with your Planner`}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
-              <IncomeNeeded title="With your Planner" fmt={fmt} hourly={hourlyCad} needed={plan.goal.planner_income_needed} gap={plan.goal.planner_income_gap}
-                pay={basis.planner_pay} toDebts={plan.goal.budget} other={plan.goal.other_payments} cost={num(basis.planner_bills) + num(basis.planner_savings)}
-                costLabel={num(basis.planner_savings) > 0 ? "bills and fund savings" : "bills"} />
-              <IncomeNeeded title="With your actual spending" fmt={fmt} hourly={hourlyCad} needed={plan.goal.income_needed} gap={plan.goal.income_gap}
-                pay={basis.pay} toDebts={plan.goal.budget} other={plan.goal.other_payments} cost={basis.living} costLabel="spending" />
-            </div>
-            <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 10 }}>
-              {`Toward these debts: ${fmt(plan.goal.minimums)} minimums + ${fmt(Math.max(plan.goal.extra, 0))} extra. Spending comes from ${source}.`}
-            </div>
-          </Details>
-
-          <Details title="Debt over time" sub="Chart compared with minimums only">
-            <BalanceChart plan={plan} view={view} fmt={fmt} rate={rate} />
-          </Details>
         </>
       )}
 
-      {worth && (
-        <Details title="What you own and owe" sub={netWorthLine(worth, fmt, getRate)}>
-          <Assets worth={worth} maturities={plan.maturities} fmt={fmt} getRate={getRate} />
-        </Details>
-      )}
 
-      {plan.actions.length > 0 && (
-        <Details title="What to look at next" sub={`${plan.actions.length} thing${plan.actions.length === 1 ? "" : "s"}`}>
-          {plan.actions.map((a, i) => {
-            const fill = text => text.replace(/\{(\w+)\}/g, (_, k) => fmt(a.amounts[k]));
-            return (
-              <div key={a.title} style={{ display: "flex", gap: 10, padding: "10px 0", borderTop: i ? "1px solid var(--subtle2)" : "none" }}>
-                <Icon name={a.level === "warn" ? "warning" : "lightbulb"} size={15} color={a.level === "warn" ? "#d97706" : "var(--accent)"} style={{ flexShrink: 0, marginTop: 1 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>{fill(a.title)}</div>
-                  <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 2, lineHeight: 1.5 }}>{fill(a.text)}</div>
-                </div>
-              </div>
-            );
-          })}
-        </Details>
-      )}
 
       <div style={{ fontSize: 11, color: "var(--muted2)", marginTop: 12 }}>Estimates from your own data to help you decide, not financial advice.</div>
     </div>
@@ -491,25 +435,6 @@ function UsageRow({ name, percent, hits, targets, fmt, strong }) {
   );
 }
 
-function IncomeNeeded({ title, fmt, hourly, needed, gap, pay, toDebts, other, cost, costLabel }) {
-  const more = num(gap);
-  const hours = hourly && num(hourly) > 0 && more > 0 ? more / num(hourly) : null;
-  return (
-    <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted2)" }}>{title}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text)", marginTop: 3, letterSpacing: "-0.4px" }}>
-        {fmt(needed)}<span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted2)", letterSpacing: 0 }}> /month after tax</span>
-      </div>
-      <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 5, lineHeight: 1.55 }}>
-        {more > 0
-          ? <><strong style={{ color: "var(--text)" }}>{fmt(more)} more a month</strong> than your {fmt(pay)} pay{hours !== null && <>, about <strong style={{ color: "var(--text)" }}>{Math.ceil(hours / (52 / 12))} extra hours a week</strong></>}.</>
-          : <>Your {fmt(pay)} pay covers it, with <strong style={{ color: EXTRA }}>{fmt(-more)} to spare</strong>.</>}
-        {" "}{fmt(toDebts)} to debts{num(other) > 0 ? ` + ${fmt(other)} other debts` : ""} + {fmt(cost)} {costLabel}.
-      </div>
-    </div>
-  );
-}
-
 function Projection({ title, s, fmt, rows }) {
   const [open, setOpen] = useState(null);
   const left = rows.reduce((t, r) => t + r.sign * num(r.amount), 0);
@@ -558,98 +483,6 @@ function Projection({ title, s, fmt, rows }) {
 }
 
 // One axis, two lines: the chosen scenario, and minimums only for comparison.
-const LINE_CHOSEN = "#0070f3";
-const LINE_MINIMUMS = "#d97706";
-
-function BalanceChart({ plan, view, fmt, rate }) {
-  const data = useMemo(() => {
-    const chosen = plan.scenarios[view].balances;
-    const mins = plan.scenarios.minimums.balances;
-    const start = new Date(`${plan.as_of}T12:00:00`);
-    const months = Math.min(view === "minimums" ? mins.length : chosen.length, 180);
-    const step = Math.max(1, Math.ceil(months / 60));
-    const points = [];
-    for (let m = 0; m <= months; m += step) {
-      const d = new Date(start.getFullYear(), start.getMonth() + m, 1);
-      const label = d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
-      const at = list => (m === 0 ? plan.total_debt : list[m - 1] ?? 0) * rate;
-      points.push(view === "minimums"
-        ? { label, minimums: at(mins) }
-        : { label, chosen: at(chosen), minimums: at(mins) });
-    }
-    return points;
-  }, [plan, view, rate]);
-
-  const compact = v => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
-  return (
-    <div style={{ width: "100%", height: 220 }}>
-      <ResponsiveContainer>
-        <LineChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border2)" />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted2)" }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={50} />
-          <YAxis tickFormatter={compact} tick={{ fontSize: 11, fill: "var(--muted2)" }} tickLine={false} axisLine={false} width={44} />
-          <Tooltip
-            formatter={(v, name) => [fmt(v / rate), name]}
-            contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--text)" }}
-            labelStyle={{ color: "var(--muted2)", marginBottom: 2 }} />
-          <Legend iconType="plainline" wrapperStyle={{ fontSize: 12, color: "var(--muted2)" }} />
-          {view !== "minimums" && <Line type="monotone" dataKey="chosen" name={SCENARIOS[view]} stroke={LINE_CHOSEN} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />}
-          <Line type="monotone" dataKey="minimums" name="Minimums only" stroke={LINE_MINIMUMS} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-function worthTotals(worth, getRate) {
-  const toCad = (v, cur) => {
-    const r = cur === "CAD" ? 1 : getRate(cur);
-    return r ? num(v) / r : 0;
-  };
-  const banks = worth.banks.reduce((s, b) => s + num(b.balance), 0);
-  const invest = worth.investments.reduce((s, i) => s + toCad(i.worth, i.currency), 0);
-  const debts = worth.debts.reduce((s, d) => s + num(d.balance), 0);
-  return { banks, invest, debts, total: banks + invest - debts, toCad };
-}
-
-function netWorthLine(worth, fmt, getRate) {
-  const { total } = worthTotals(worth, getRate);
-  return `Net worth ${total < 0 ? `-${fmt(-total)}` : fmt(total)}`;
-}
-
-function Assets({ worth, maturities, fmt, getRate }) {
-  const { banks, invest, debts, total, toCad } = worthTotals(worth, getRate);
-  const rows = [
-    { label: "Bank balances", value: fmt(banks) },
-    { label: "Investments", value: fmt(invest) },
-    { label: "Debts", value: `-${fmt(debts)}` },
-    { label: "Net worth", value: total < 0 ? `-${fmt(-total)}` : fmt(total), strong: true },
-  ];
-  return (
-    <>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-        {rows.map(r => (
-          <div key={r.label} style={{ flex: "1 1 120px" }}>
-            <div style={{ fontSize: 12, color: "var(--muted2)", fontWeight: 600 }}>{r.label}</div>
-            <div style={{ fontSize: 17, fontWeight: r.strong ? 800 : 700, color: "var(--text)", marginTop: 3 }}>{r.value}</div>
-          </div>
-        ))}
-      </div>
-      {maturities.length > 0 && (
-        <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--subtle2)", fontSize: 12, color: "var(--muted2)", lineHeight: 1.7 }}>
-          <div style={{ fontWeight: 600, color: "var(--text)" }}>Maturing in the next year</div>
-          {maturities.map(m => (
-            <div key={`${m.name}-${m.date}`}>{m.name}: {m.amount ? fmt(toCad(m.amount, m.currency)) : "amount not set"} on {monthYear(m.date)}</div>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-
-// What if I worked more, spent less, or paid a lump sum: the new debt-free date
-// beside the one for the plan you're looking at.
 function WhatIf({ plan, whatif, setWhatif, hourlyCad, currency, fmt, updating, plain }) {
   const w = plan.whatif;
   const base = plan.scenarios[w?.base || (plan.basis.entered ? "pace" : "planner")];
