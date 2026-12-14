@@ -713,6 +713,7 @@ export const financialPlannerAPI = {
     const res = await authFetch(`${FP_URL}/outlook/?${q}`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
   },
+  getInvestRoom: async () => handleResponse(await authFetch(`${FP_URL}/invest-room/`, { headers: getHeaders(true) })),
   getNetWorth: async () => {
     const res = await authFetch(`${FP_URL}/net-worth/`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);

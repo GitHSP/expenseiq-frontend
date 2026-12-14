@@ -4,6 +4,7 @@ import Icon from "../components/Icon";
 import PolicyPlan, { PastePlan } from "../components/PolicyPlan";
 import DocumentsPanel from "../components/DocumentsPanel";
 import AuroraReader from "../components/AuroraReader";
+import InvestRoom from "../components/InvestRoom";
 import { financialPlannerAPI } from "../utils/api";
 
 // Investments: insurance policies with a cash value, chits, recurring and
@@ -816,6 +817,8 @@ export default function Investments({
       </div>
 
       <NetWorth data={worth} getRate={getRate} show={show} display={display} />
+
+      <InvestRoom fmt={v => show(v, "CAD")} />
 
       {form && (
         <InvestmentForm key={form.id || form.kind} initial={form} recurring={recurring} saving={saving}
