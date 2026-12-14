@@ -3,8 +3,10 @@ import { NAV_ITEMS } from "../constants/categories";
 import Icon from "./Icon";
 
 // Phones get the four pages used most, and the rest under More.
-// My day is the home page; the money dashboard comes second.
-const MAIN = ["day", "dashboard", "expenses", "payments"];
+// My day is the home page; Upcoming comes second (the money dashboard is under
+// More then; anyone without Upcoming gets the dashboard here as before).
+const WITH_UPCOMING = ["day", "upcoming", "expenses", "payments"];
+const OLD_MAIN = ["day", "dashboard", "expenses", "payments"];
 const SHORT = { dashboard: "Money", analytics: "Plan" };
 
 function Badge({ count }) {
@@ -56,6 +58,7 @@ export default function BottomNav({ view, setView, badges, darkMode, onToggleDar
   useEffect(() => { setTapped(null); }, [view]);
   const current = tapped || view;
   // The usual four at the bottom; if some are switched off, the next pages fill in.
+  const MAIN = items.some(i => i.id === "upcoming") ? WITH_UPCOMING : OLD_MAIN;
   const preferred = items.filter(i => MAIN.includes(i.id)).sort((a, b) => MAIN.indexOf(a.id) - MAIN.indexOf(b.id));
   const main = [...preferred, ...items.filter(i => !MAIN.includes(i.id) && i.id !== "profile")].slice(0, 4);
   const rest = items.filter(i => !main.includes(i));

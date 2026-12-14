@@ -46,6 +46,7 @@ export const MONTHS = [
 
 export const NAV_ITEMS = [
   { id: "day",        label: "My day",     icon: "calendar-clock" },
+  { id: "upcoming",   label: "Upcoming",   icon: "list-checks" },
   { id: "dashboard",  label: "Dashboard",  icon: "dashboard" },
   { id: "expenses",   label: "Expenses",   icon: "receipt" },
   { id: "analytics",  label: "Analytics",  icon: "chart" },

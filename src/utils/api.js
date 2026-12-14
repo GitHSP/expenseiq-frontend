@@ -634,6 +634,8 @@ export const financialPlannerAPI = {
   saveUsagePlan: async (targets) => handleResponse(await authFetch(`${FP_URL}/usage-plan/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify({ targets }),
   })),
+  // Upcoming: every payment and paycheque to the end of the month, with the balance after each.
+  getUpcoming: async () => handleResponse(await authFetch(`${FP_URL}/upcoming/`, { headers: getHeaders(true) })),
   // Planner payments ticked this month that no chequing statement shows yet.
   getNotOnStatement: async () => handleResponse(await authFetch(`${FP_URL}/not-on-statement/`, { headers: getHeaders(true) })),
   // "Did I pay extra?": this month per card, and extra payments outside the plan.

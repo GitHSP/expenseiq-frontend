@@ -44,6 +44,7 @@ import Activity           from "./pages/Activity";
 import Accounts           from "./pages/Accounts";
 import Investments        from "./pages/Investments";
 import MyDay from "./pages/MyDay";
+import Upcoming from "./pages/Upcoming";
 import Citizenship from "./pages/Citizenship";
 import Icon               from "./components/Icon";
 
@@ -520,6 +521,10 @@ async function handleLogout() {
         );
       case "users":
         return <AdminUsers />;
+      case "upcoming":
+        return <Upcoming formatAmount={formatAmount} debts={debts} toggleChecklistItem={toggleChecklistItem}
+                         currency={currency} getRate={getRate} refreshKey={accountsKey}
+                         onOpen={id => can(id) && setView(id)} />;
       case "day":
         return <MyDay expenses={expenses} fmt={formatAmount} onOpenMoney={can("dashboard") ? () => setView("dashboard") : undefined}
                       onOpenCitizen={can("citizen") ? () => setView("citizen") : undefined} />;
