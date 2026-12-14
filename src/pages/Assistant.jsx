@@ -371,7 +371,7 @@ const syncInputStyle = {
 };
 
 // Rendered inside the floating AssistantWidget panel, which sets its size.
-export default function Assistant({ onActionsTaken, onClose }) {
+export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide }) {
   const {
     messages, loaded, sending, error, sendMessage, stopReply, resetConversation,
     syncEnabled, syncBusy, syncError, enableSync, disableSync,
@@ -448,6 +448,12 @@ export default function Assistant({ onActionsTaken, onClose }) {
           {messages.length > 0 && (
             <button onClick={resetConversation} style={syncBtnStyle}>
               New chat
+            </button>
+          )}
+          {onToggleWide && (
+            <button className="aurora-wide-btn" onClick={onToggleWide} aria-label={wide ? "Make Aurora smaller" : "Make Aurora bigger"}
+              title={wide ? "Smaller" : "Bigger, for big tables"} style={syncBtnStyle}>
+              <Icon name={wide ? "minimize" : "maximize"} size={14} />
             </button>
           )}
           {onClose && (

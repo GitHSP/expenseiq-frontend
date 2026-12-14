@@ -9,7 +9,7 @@ import {
   ChevronUp, ChevronDown, ArrowRight, Calendar, PiggyBank, Target, Banknote,
   Timer, Clock, CalendarClock, Trash2, Bell, ListChecks, Link2, MessageCircle, Hand, Coins,
   CircleAlert, Hourglass, ShieldCheck, ChevronLeft, ChevronRight, Pause, Play, History, Bot, MountainSnow,
-  Landmark, FileText, Repeat, Ellipsis, Wine, Cigarette, Send, HandCoins, WashingMachine,
+  Landmark, FileText, Repeat, Ellipsis, Wine, Cigarette, Send, HandCoins, WashingMachine, Maximize2, Minimize2,
 } from "lucide-react";
 
 // Every icon in the app goes through this registry, so data (category lists,
@@ -44,6 +44,7 @@ const ICONS = {
   history: History, bot: Bot, mountain: MountainSnow,
   landmark: Landmark, "file-text": FileText, repeat: Repeat, more: Ellipsis,
   wine: Wine, cigarette: Cigarette, send: Send, "hand-coins": HandCoins, "washing-machine": WashingMachine,
+  maximize: Maximize2, minimize: Minimize2,
 };
 
 export default function Icon({ name, size = 16, strokeWidth = 2, style, ...rest }) {

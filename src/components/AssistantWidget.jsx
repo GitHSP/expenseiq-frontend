@@ -9,6 +9,11 @@ import Icon from "./Icon";
 export default function AssistantWidget({ onActionsTaken, userId }) {
   setChatUser(userId);          // before the chat loads: each account has its own history
   const [open, setOpen] = useState(false);
+  // Wide: the panel takes most of the screen, so big tables fit. Remembered on this device.
+  const [wide, setWide] = useState(() => { try { return localStorage.getItem("glacier_aurora_wide") === "1"; } catch { return false; } });
+  function toggleWide() {
+    setWide(w => { try { localStorage.setItem("glacier_aurora_wide", w ? "0" : "1"); } catch {} return !w; });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -20,12 +25,12 @@ export default function AssistantWidget({ onActionsTaken, userId }) {
   return (
     <>
       <div
-        className={`assistant-panel${open ? " open" : ""}`}
+        className={`assistant-panel${open ? " open" : ""}${wide ? " wide" : ""}`}
         role="dialog"
         aria-label="Aurora assistant"
         aria-hidden={!open}
       >
-        <Assistant onActionsTaken={onActionsTaken} onClose={() => setOpen(false)} />
+        <Assistant onActionsTaken={onActionsTaken} onClose={() => setOpen(false)} wide={wide} onToggleWide={toggleWide} />
       </div>
 
       <button

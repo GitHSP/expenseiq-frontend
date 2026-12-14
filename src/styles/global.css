@@ -786,6 +786,12 @@ select.input option { background: var(--card); color: var(--text); }
   transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
 }
 .assistant-panel.open { opacity: 1; visibility: visible; transform: translateY(0); }
+/* Bigger: most of the screen, so wide tables fit (the button in Aurora's header). */
+.assistant-panel.wide {
+  width: min(1100px, calc(100vw - 48px));
+  height: calc(100vh - 120px);
+}
+.assistant-panel.wide .aurora-table { font-size: 14px; }
 
 /* Leave room at the bottom of every page so the FAB never covers content */
 .main { padding-bottom: 104px; }
@@ -803,6 +809,7 @@ select.input option { background: var(--card); color: var(--text); }
     border: none;
   }
   .assistant-fab.open { display: none; }
+  .aurora-wide-btn { display: none !important; }      /* already full screen on phones */
 }
 
 /* Spinner for loading icons */
