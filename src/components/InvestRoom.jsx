@@ -70,6 +70,7 @@ export default function InvestRoom({ fmt }) {
           )}
           <div style={{ fontSize: 12, color: "var(--muted2)", gridColumn: "1 / -1" }}>
             The lower of the two is the safe figure, so a month that costs more than planned doesn't come out of savings.
+            {d.bonus_paycheque && ` Next month has an extra paycheque (${fmt(d.bonus_paycheque)}); it isn't counted here, it's a bonus.`}
             {d.by_statements && num(d.by_statements.left) < num(d.by_plan.left) && " Your statements show more going out than the Planner plans for, so the gap is usually spending that isn't in the Planner yet."}
           </div>
         </div>
