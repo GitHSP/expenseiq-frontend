@@ -86,6 +86,8 @@ function headline(log, fmt) {
     case "updated":  return <>Updated {noun === "emergency fund" ? "the emergency fund" : <>{noun} <strong>{log.title}</strong></>}</>;
     case "ticked":   return <>Ticked <strong>{log.title}</strong>{d.amount ? ` (${fmt(d.amount)})` : ""} · {monthLabel(d.month)} checklist</>;
     case "unticked": return <>Unticked <strong>{log.title}</strong> · {monthLabel(d.month)} checklist</>;
+    case "chat_paid":   return <>Paid {fmt(d.amount || 0)} on <strong>{log.title}</strong> in Aurora chat</>;
+    case "chat_undone": return <>Paid {fmt(d.amount || 0)} on <strong>{log.title}</strong> in Aurora chat (undone)</>;
     case "started":  return <><strong>{log.title}</strong> started — checklist built with {d.items} item{d.items === 1 ? "" : "s"}</>;
     case "imported": return (
       <>Imported {d.expenses} expense{d.expenses === 1 ? "" : "s"} ({fmt(d.expense_total || 0)}) and {d.income} income ({fmt(d.income_total || 0)})
