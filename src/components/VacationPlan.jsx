@@ -92,7 +92,7 @@ export default function VacationPlan({ plan: p }) {
             {p.destination[0].toUpperCase() + p.destination.slice(1)}
           </div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 1 }}>
-            {day(p.start)} – {day(p.end)}, {year} · {p.days} days · {people}{p.peak ? " · busy season" : ""}
+            {day(p.start)} – {day(p.end)}, {year} · {p.days} days · {people}{p.peak ? " · busy season" : ""}{p.pay?.unpaid ? " · unpaid time off" : ""}
           </div>
         </div>
         {f && (
@@ -158,9 +158,17 @@ export default function VacationPlan({ plan: p }) {
                 <td colSpan={2} style={{ padding: "6px 0 2px", fontWeight: 700, color: "var(--text)", borderTop: "1px solid var(--border)" }}>Bills</td>
                 <td style={{ padding: "6px 0 2px", textAlign: "right", fontWeight: 700, color: "var(--text)", borderTop: "1px solid var(--border)" }}>{cad(h.bills_total, true)}</td>
               </tr>
+              {h.to_fund?.length > 0 && (
+                <tr>
+                  <td colSpan={2} style={{ padding: "2px 0", color: "var(--muted)" }}>
+                    To your emergency fund ({[...new Set(h.to_fund.map(b => b.label))].join(", ")})
+                  </td>
+                  <td style={{ padding: "2px 0", textAlign: "right", color: "var(--muted)" }}>{cad(h.to_fund_total, true)}</td>
+                </tr>
+              )}
               {h.paycheques.length > 0 && (
                 <tr>
-                  <td colSpan={2} style={{ padding: "2px 0", color: "var(--muted)" }}>Paycheques ({h.paycheques.length}), if your time off is paid</td>
+                  <td colSpan={2} style={{ padding: "2px 0", color: "var(--muted)" }}>Paycheques ({h.paycheques.length}){p.pay?.unpaid ? ", cut for unpaid days" : ", if your time off is paid"}</td>
                   <td style={{ padding: "2px 0", textAlign: "right", color: "var(--muted)" }}>{cad(h.pay_total, true)}</td>
                 </tr>
               )}
@@ -198,6 +206,14 @@ export default function VacationPlan({ plan: p }) {
           )}
           {!short && <Row label="Left in the fund after the trip" value={cad(f.after_trip)}
             sub={f.after_percent !== null ? `${f.after_percent}% of the ${cad(f.target)} target` : null} />}
+          {p.pay?.unpaid && n(p.pay.lost) > 0 && (
+            <Row label="Pay you'll miss (unpaid time off)" value={`-${cad(p.pay.lost)}`}
+              sub="Taken off the paycheques that pay for your days away, including the first one back" />
+          )}
+          {n(p.ready_total) > total && (
+            <Row label="All in to have ready" value={cad(p.ready_total)} strong
+              sub="The trip, plus what your paycheques don't cover while you're away and in your first two weeks back" />
+          )}
           {t.source === "estimate" && !f.book_now && (
             <Row label={`If you book around ${day(f.book_by)}`} value={cad(f.at_booking)} sub="In the fund then, for the tickets" />
           )}
@@ -216,6 +232,10 @@ export default function VacationPlan({ plan: p }) {
           )}
           <Row label="Bills in the first two weeks" value={cad(back.bills_total)}
             sub={back.bills.length ? back.bills.slice(0, 4).map(b => `${b.label} ${day(b.date)}`).join(" · ") + (back.bills.length > 4 ? ` · +${back.bills.length - 4} more` : "") : "None due"} />
+          {back.to_fund?.length > 0 && (
+            <Row label="To your emergency fund" value={cad(back.to_fund_total)}
+              sub={[...new Set(back.to_fund.map(b => b.label))].join(" · ")} />
+          )}
           <Row label="Paycheques then" value={cad(back.pay_total)} sub={back.paycheques.length ? [...new Set(back.paycheques.map(x => day(x.date)))].join(" · ") : "None in those two weeks"} />
           <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600, color: n(back.short) > 0 ? WARN : GOOD }}>
             {n(back.short) > 0 ? `Keep ${cad(back.short)} in chequing for your first two weeks back.` : "Your paycheques cover your first two weeks back."}
