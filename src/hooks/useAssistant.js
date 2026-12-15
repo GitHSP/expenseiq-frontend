@@ -142,6 +142,7 @@ export function useAssistant() {
       if (run.stopped) throw new DOMException("Stopped", "AbortError");
 
       await saveMessage({ role: "assistant", content: data.reply || "Done.", actions: data.actions || [],
+                          ...(data.charts?.length ? { charts: data.charts } : {}),
                           ...(data.quick ? { quick: true, askedText: trimmed } : {}) });
       return data;
     } catch (err) {

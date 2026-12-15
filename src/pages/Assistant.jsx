@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useAssistant } from "../hooks/useAssistant";
 import Icon, { stripEmoji } from "../components/Icon";
 import { assistantAPI } from "../utils/api";
+import AuroraChart from "../components/AuroraChart";
 
 // Answered instantly from your own figures (no AI needed): see backend assistant/quick.py.
 // The server sends the same list plus the user's own often-asked questions.
@@ -238,7 +239,7 @@ function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
       justifyContent: isUser ? "flex-end" : "flex-start",
       marginBottom:   14,
     }}>
-      <div className={`aurora-bubble ${isUser ? "user" : "bot"}`} style={{
+      <div className={`aurora-bubble ${isUser ? "user" : "bot"}${message.charts?.length ? " has-chart" : ""}`} style={{
         padding:      "10px 14px",
         borderRadius: isUser ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
         background:   isUser ? "var(--accent)" : "var(--card)",
@@ -254,6 +255,7 @@ function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
           <Icon name="warning" size={14} color="#d97706" style={{ marginRight: 6, verticalAlign: "-2px" }} />
         )}
         {message.isError ? stripEmoji(message.content) : isUser ? message.content : <RichText text={message.content} />}
+        {!isUser && (message.charts || []).map((c, i) => <AuroraChart key={i} chart={c} />)}
         {!isUser && <ActionChips actions={message.actions} />}
         {message.quick && message.askedText && onAskAi && (
           <button onClick={() => onAskAi(message.askedText)}

@@ -924,6 +924,9 @@ body.dark .aurora-important { color: #f87171; }
 .aurora-list { padding: 16px; }
 .aurora-bubble.user { max-width: 82%; }
 .aurora-bubble.bot  { max-width: 92%; }
+/* A reply with a chart takes the full width, so the chart has room. */
+.aurora-bubble.bot.has-chart { width: 92%; }
+@media (max-width: 768px) { .aurora-bubble.bot.has-chart { width: 100%; } }
 @media (max-width: 768px) {
   .assistant-panel { height: 100dvh; }
   .aurora {
