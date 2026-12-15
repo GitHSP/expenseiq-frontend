@@ -19,7 +19,10 @@ const KINDS = {
   chit:      { label: "Chit",               plural: "Chits",              icon: "coins",      color: "#d97706" },
   rd:        { label: "Recurring deposit",  plural: "Recurring deposits", icon: "piggy-bank", color: "#059669" },
   fd:        { label: "Fixed deposit",      plural: "Fixed deposits",     icon: "lock",       color: "#7c3aed" },
+  portfolio: { label: "Investment account", plural: "Investment accounts", icon: "trending-up", color: "#0891b2" },
 };
+const ACCOUNT_TYPES = { tfsa: "TFSA", fhsa: "FHSA", rrsp: "RRSP", non_registered: "Non-registered" };
+const HAS_ROOM = ["tfsa", "fhsa", "rrsp"];
 const PAYOUTS = { "": "Reinvested — paid at maturity", monthly: "Paid out monthly", quarterly: "Paid out quarterly", yearly: "Paid out yearly" };
 const CURRENCIES = ["INR", "CAD", "USD", "GBP", "EUR", "AUD", "AED"];
 const PAY_FREQ = { monthly: "Monthly", quarterly: "Quarterly", half_yearly: "Half-yearly", yearly: "Yearly" };
@@ -36,10 +39,11 @@ const EMPTY = {
   months: "", chit_value: "", prized: false, prized_date: "", prize_amount: "",
   deposit_where: "", deposit_amount: "", deposit_rate: "", deposit_start: "",
   compounding: "quarterly", interest_payout: "", notes: "",
+  account_type: "", contribution_room: "", room_as_of: "",
 };
 const NUMBER_FIELDS = ["payment", "rate", "paying_years", "term_years", "sum_assured", "current_value",
-                       "maturity_value", "yearly_cost", "surrender_charge", "months", "chit_value", "prize_amount", "deposit_amount", "deposit_rate"];
-const DATE_FIELDS = ["current_value_date", "prized_date", "deposit_start"];
+                       "maturity_value", "yearly_cost", "surrender_charge", "months", "chit_value", "prize_amount", "deposit_amount", "deposit_rate", "contribution_room"];
+const DATE_FIELDS = ["current_value_date", "prized_date", "deposit_start", "room_as_of"];
 
 const inputStyle = {
   width: "100%", background: "var(--card)", border: "1px solid var(--border)",
@@ -132,7 +136,7 @@ function BreakdownRow({ name, detail, cad, original, currency, negative, show, d
   );
 }
 
-const WORTH_BASIS = { fd: "value now", insurance: "cash value − surrender charge", rd: "value now", chit: "paid in, or deposit − still to pay" };
+const WORTH_BASIS = { fd: "value now", insurance: "cash value − surrender charge", rd: "value now", chit: "paid in, or deposit − still to pay", portfolio: "balance from the app, or estimate" };
 
 // Net worth month by month: one line, with the change since last month.
 function NetWorthTrend({ history, toCAD, show }) {
@@ -309,8 +313,8 @@ function InvestmentForm({ initial, recurring, onSave, onCancel, saving }) {
       )}
 
       <div className="form-grid-2">
-        <Field label="Name *">{input("name", { placeholder: { insurance: "e.g. iA iVARI", chit: "e.g. KSFE 5 lakh", rd: "e.g. SBI RD or Wealthsimple TFSA", fd: "e.g. Federal Bank FD" }[k] })}</Field>
-        <Field label={k === "insurance" ? "Company" : k === "chit" ? "Organiser" : k === "rd" ? "Bank or platform" : "Bank"}>{input("provider", { placeholder: "Optional" })}</Field>
+        <Field label="Name *">{input("name", { placeholder: { insurance: "e.g. iA iVARI", chit: "e.g. KSFE 5 lakh", rd: "e.g. SBI RD", fd: "e.g. Federal Bank FD", portfolio: "e.g. Wealthsimple TFSA" }[k] })}</Field>
+        <Field label={k === "insurance" ? "Company" : k === "chit" ? "Organiser" : k === "rd" ? "Bank or platform" : k === "portfolio" ? "Platform" : "Bank"}>{input("provider", { placeholder: "Optional" })}</Field>
         <Field label="Currency">
           <select style={inputStyle} value={f.currency} onChange={e => set("currency", e.target.value)}>
             {CURRENCIES.map(c => <option key={c}>{c}</option>)}
@@ -401,6 +405,32 @@ function InvestmentForm({ initial, recurring, onSave, onCancel, saving }) {
           <Field label="Maturity amount (as quoted)" hint="Leave empty to calculate it">{amount("maturity_value", { placeholder: "Optional" })}</Field>
           <Field label="Balance now" hint="From your statement or app — replaces the estimate">{amount("current_value", { placeholder: "Optional" })}</Field>
           <Field label="Balance as of">{input("current_value_date", { type: "date" })}</Field>
+        </div>
+      )}
+
+      {k === "portfolio" && (
+        <div className="form-grid-2">
+          <Field label="Account type">
+            <select style={inputStyle} value={f.account_type} onChange={e => set("account_type", e.target.value)}>
+              <option value="">—</option>
+              {Object.entries(ACCOUNT_TYPES).map(([key, v]) => <option key={key} value={key}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Regular deposit">{amount("payment", { placeholder: "e.g. 60" })}</Field>
+          <Field label="Deposited">
+            <select style={inputStyle} value={f.payment_frequency} onChange={e => set("payment_frequency", e.target.value)}>
+              {Object.entries(RD_FREQ).map(([key, v]) => <option key={key} value={key}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Expected return % a year" hint="Your own estimate for the projection; nothing is guaranteed">{amount("rate", { placeholder: "e.g. 4" })}</Field>
+          <Field label="Balance now" hint="From the app; replaces the estimate">{amount("current_value", { placeholder: "Optional" })}</Field>
+          <Field label="Balance as of">{input("current_value_date", { type: "date" })}</Field>
+          {HAS_ROOM.includes(f.account_type) && <>
+            <Field label={`${ACCOUNT_TYPES[f.account_type]} contribution room`} hint="From CRA My Account; deposits after the date below use it up">
+              {amount("contribution_room", { placeholder: "e.g. 33500" })}
+            </Field>
+            <Field label="Room as of">{input("room_as_of", { type: "date" })}</Field>
+          </>}
         </div>
       )}
 
@@ -594,6 +624,19 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
       { label: "Maturity", value: m(s.maturity), sub: `${dateLabel(s.maturity_date)} · ${monthsLabel(s.months_left)} left`, color: "#7c3aed" },
     );
     stats.push({ label: inv.months ? "Interest earned" : "Growth so far", value: m(s.interest), sub: inv.maturity_value ? `calculated ${m(s.calculated_maturity)}` : null });
+  } else if (inv.kind === "portfolio") {
+    sub = [ACCOUNT_TYPES[inv.account_type], num(inv.payment) ? `${m(inv.payment)}/${RD_PER[inv.payment_frequency] || "month"}` : null,
+           num(inv.rate) ? `${num(inv.rate)}% expected` : null];
+    stats = [
+      { label: "Value now", value: m(s.value_now), color: "#059669",
+        sub: s.value_basis === "statement" ? `from the app, ${dateLabel(inv.current_value_date)}` : "estimate; add the balance from the app" },
+      { label: "Deposited", value: m(s.paid_so_far), sub: `${s.payments_made} deposits` },
+      { label: "Growth so far", value: m(s.interest), color: num(s.interest) >= 0 ? "var(--text)" : "#e11d48" },
+    ];
+    if (s.room_left !== undefined) stats.push({
+      label: `${ACCOUNT_TYPES[inv.account_type]} room left`, value: m(s.room_left), color: s.over_room ? "#e11d48" : "#7c3aed",
+      sub: s.over_room ? "Over your room: CRA charges 1% a month on the excess"
+        : `${m(s.room_used)} used since ${dateLabel(s.room_as_of)}${s.room_years_left ? ` · ~${s.room_years_left} yrs at this pace` : ""}` });
   } else if (inv.kind === "fd") {
     sub = [`${m(inv.payment)} deposited`, `${num(inv.rate)}%`, `${inv.months} months`, PAYOUTS[inv.interest_payout || ""]];
     stats = [
