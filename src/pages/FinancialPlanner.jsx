@@ -1068,7 +1068,7 @@ export default function FinancialPlanner({
   );
 }
 
-// The RDs/FDs that make up the emergency fund. When any are ticked, the fund's
+// The RDs/FDs/investment accounts that make up the emergency fund. When any are ticked, the fund's
 // balance is what they're worth now and their deposits are its monthly amount.
 function FundAccounts({ fund, fmt, onChange }) {
   const choices = fund.can_link || [];
@@ -1089,7 +1089,7 @@ function FundAccounts({ fund, fmt, onChange }) {
           <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--subtle2)", cursor: "pointer", fontSize: 13 }}>
             <input type="checkbox" checked={c.linked} onChange={() => toggle(c.id)} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-              {c.name}<span style={{ color: "var(--muted2)" }}> · {c.kind === "rd" ? "RD" : "FD"}{c.currency !== "CAD" ? ` · ${c.currency}` : ""}</span>
+              {c.name}<span style={{ color: "var(--muted2)" }}> · {{ rd: "RD", fd: "FD", portfolio: "Investment account" }[c.kind] || c.kind}{c.currency !== "CAD" ? ` · ${c.currency}` : ""}</span>
             </span>
             {l && (
               <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
