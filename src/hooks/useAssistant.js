@@ -29,6 +29,20 @@ async function decryptRecord(dek, record) {
   }
 }
 
+// What a vacation plan card showed, in words, so the AI can keep working on the same
+// trip in follow-ups (the card's figures aren't in the reply text).
+function planNote(m) {
+  const v = (m.charts || []).find(c => c.kind === "vacation" && c.plan);
+  if (!v) return "";
+  const p = v.plan, t = p.tickets, s = p.spending;
+  const left = (p.home?.left_out_by_you || []).map(b => b.label);
+  return `\n\n[Trip plan card shown: destination ${p.destination}, ${p.start} to ${p.end}, ${p.travellers} traveller(s), `
+    + `ticket ${t.source === "yours" ? `${t.per_person} CAD per person (user's quote)` : "estimate"}, `
+    + `daily ${s.daily} ${s.currency} (${s.source === "yours" ? "user's budget" : "estimate"})`
+    + (left.length ? `, left out of the plan: ${[...new Set(left)].join(", ")}` : "")
+    + ". To change it, call plan_vacation again with these plus the change.]";
+}
+
 export function useAssistant() {
   const [messages, setMessages]       = useState([]);
   const [loaded,   setLoaded]         = useState(false);
@@ -135,7 +149,7 @@ export function useAssistant() {
       // messages are plenty of context (and keep requests quick).
       // Asking properly: leave out quick answers, so the question is the last thing sent.
       const history = decrypted.filter(m => !m.isError && !(forceAi && m.quick))
-        .map(m => ({ role: m.role, content: m.content })).slice(-30);
+        .map(m => ({ role: m.role, content: m.content + planNote(m) })).slice(-30);
       while (history.length && history[0].role !== "user") history.shift();
       while (history.length && history[history.length - 1].role !== "user") history.pop();
       const data = await assistantAPI.chat(history, { forceAi, requestId: run.id, signal: run.controller.signal });

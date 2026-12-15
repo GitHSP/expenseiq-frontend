@@ -72,7 +72,7 @@ export default function VacationPlan({ plan: p }) {
   if (!p?.ok) return null;
   const dark = typeof document !== "undefined" && document.body.classList.contains("dark");
   const blue = dark ? "#3b8eff" : "#0070f3";
-  const t = p.tickets, s = p.spending, h = p.home, f = p.funding, c = p.citizenship;
+  const t = p.tickets, s = p.spending, h = p.home, f = p.funding, c = p.citizenship, back = p.back, sd = p.suggested_days;
   const total = n(p.trip_total);
   const short = f ? n(f.short) : 0;
   const people = `${p.travellers} ${p.travellers === 1 ? "traveller" : "travellers"}`;
@@ -104,6 +104,18 @@ export default function VacationPlan({ plan: p }) {
           </span>
         )}
       </div>
+
+      {/* Trip length: suggested, or what the fund covers */}
+      {(sd || (f && f.fits_days !== undefined && f.fits_days !== null)) && (
+        <div style={{ marginTop: 12, padding: "8px 12px", borderRadius: 10, fontSize: 12, lineHeight: 1.45, color: "var(--text)",
+                      background: `color-mix(in srgb, ${blue} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${blue} 25%, transparent)` }}>
+          <b>Trip length. </b>
+          {sd && <>You didn't give a return date, so this plans {sd.days} days ({sd.why}). </>}
+          {f && f.fits_days >= 5 && <>What the fund will hold by {day(p.start)} covers about <b>{f.fits_days} days</b>. </>}
+          {f && f.fits_days !== undefined && f.fits_days !== null && f.fits_days < 5 && !sd && <>By {day(p.start)} the fund won't cover the tickets and a short stay yet. </>}
+          {f && f.covered_on && <>Leaving on <b>{day(f.covered_on)}</b> or later, it covers the full {p.days} days.</>}
+        </div>
+      )}
 
       {/* Key figures */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
@@ -162,6 +174,11 @@ export default function VacationPlan({ plan: p }) {
         ) : h.bills.length > 0 && (
           <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: GOOD }}>Covered by your paycheques.</div>
         )}
+        {h.left_out_by_you?.length > 0 && (
+          <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
+            Left out as you asked (this plan only): {[...new Set(h.left_out_by_you.map(b => b.label))].join(", ")}.
+          </div>
+        )}
         {h.left_out?.length > 0 && (
           <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
             Not counted: {[...new Set(h.left_out.map(b => b.label))].join(", ")} (day-to-day spending you won't have while away).
@@ -184,6 +201,25 @@ export default function VacationPlan({ plan: p }) {
           {t.source === "estimate" && !f.book_now && (
             <Row label={`If you book around ${day(f.book_by)}`} value={cad(f.at_booking)} sub="In the fund then, for the tickets" />
           )}
+        </Section>
+      )}
+
+      {/* When you're back */}
+      {back && (
+        <Section title="When you're back" aside={`${day(p.end)} – ${day(back.until)}`}>
+          {f && f.at_return !== undefined && (
+            <Row label={`Emergency fund on ${day(p.end)}`} value={cad(f.at_return)}
+              sub={n(f.at_return) < 0 ? "The trip costs more than the fund will hold" :
+                   f.at_return_percent !== null ? `${f.at_return_percent}% of the ${cad(f.target)} target, after the trip and the deposits while you're away` : null}
+              bar={f.at_return_percent !== null ? Math.max(0, f.at_return_percent) : undefined}
+              color={n(f.at_return) < 0 ? WARN : GOOD} />
+          )}
+          <Row label="Bills in the first two weeks" value={cad(back.bills_total)}
+            sub={back.bills.length ? back.bills.slice(0, 4).map(b => `${b.label} ${day(b.date)}`).join(" · ") + (back.bills.length > 4 ? ` · +${back.bills.length - 4} more` : "") : "None due"} />
+          <Row label="Paycheques then" value={cad(back.pay_total)} sub={back.paycheques.length ? [...new Set(back.paycheques.map(x => day(x.date)))].join(" · ") : "None in those two weeks"} />
+          <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600, color: n(back.short) > 0 ? WARN : GOOD }}>
+            {n(back.short) > 0 ? `Keep ${cad(back.short)} in chequing for your first two weeks back.` : "Your paycheques cover your first two weeks back."}
+          </div>
         </Section>
       )}
 
