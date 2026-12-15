@@ -6,6 +6,7 @@ import DocumentsPanel from "../components/DocumentsPanel";
 import AuroraReader from "../components/AuroraReader";
 import InvestRoom from "../components/InvestRoom";
 import FundScreener from "../components/FundScreener";
+import { HoldingsEditor, HoldingsTable } from "../components/Holdings";
 import { financialPlannerAPI } from "../utils/api";
 
 // Investments: insurance policies with a cash value, chits, recurring and
@@ -39,7 +40,7 @@ const EMPTY = {
   months: "", chit_value: "", prized: false, prized_date: "", prize_amount: "",
   deposit_where: "", deposit_amount: "", deposit_rate: "", deposit_start: "",
   compounding: "quarterly", interest_payout: "", notes: "",
-  account_type: "", contribution_room: "", room_as_of: "",
+  account_type: "", contribution_room: "", room_as_of: "", holdings: [],
 };
 const NUMBER_FIELDS = ["payment", "rate", "paying_years", "term_years", "sum_assured", "current_value",
                        "maturity_value", "yearly_cost", "surrender_charge", "months", "chit_value", "prize_amount", "deposit_amount", "deposit_rate", "contribution_room"];
@@ -433,6 +434,7 @@ function InvestmentForm({ initial, recurring, onSave, onCancel, saving }) {
           </>}
         </div>
       )}
+      {k === "portfolio" && <HoldingsEditor value={f.holdings} onChange={v => set("holdings", v)} />}
 
       {k === "fd" && (
         <div className="form-grid-2">
@@ -699,6 +701,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
         {stats.map(st => <Stat key={st.label} {...st} />)}
       </div>
       {inv.notes && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>{inv.notes}</div>}
+      {inv.kind === "portfolio" && <HoldingsTable h={s.holdings} m={m} />}
 
       {inv.kind === "insurance" && s.plan && (
         <>
@@ -796,6 +799,9 @@ export default function Investments({
     data.planner_payment = data.recurring_item === "auto" && data.kind !== "fd" ? "auto" : "none";
     data.recurring_item = data.recurring_item && data.recurring_item !== "auto" ? parseInt(data.recurring_item, 10) : null;
     delete data.recurring_item_saved;
+    data.holdings = data.kind === "portfolio"
+      ? (data.holdings || []).filter(h => String(h.symbol || "").trim()).map(h => ({ symbol: String(h.symbol).trim().toUpperCase(), target: parseFloat(h.target) || 0 }))
+      : [];
     if (!data.prized) Object.assign(data, { prized_date: null, prize_amount: null, deposit_where: "", deposit_amount: null, deposit_rate: null, deposit_start: null });
     if (!data.deposit_where) Object.assign(data, { deposit_amount: null, deposit_rate: null, deposit_start: null });
     setSaving(true);
