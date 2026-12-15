@@ -40,6 +40,9 @@ function planNote(m) {
     + `ticket ${t.source === "yours" ? `${t.per_person} CAD per person (user's quote)` : "estimate"}, `
     + `daily ${s.daily} ${s.currency} (${s.source === "yours" ? "user's budget" : "estimate"})`
     + (left.length ? `, left out of the plan: ${[...new Set(left)].join(", ")}` : "")
+    + ((p.home?.changed || []).length ? `, bills changed in the plan: ${p.home.changed.map(c => `${c.name} = ${c.to}`).join(", ")}` : "")
+    + ((p.extra_costs || []).length ? `, costs added: ${p.extra_costs.map(c => `${c.label} ${c.amount}`).join(", ")}` : "")
+    + (p.pay?.unpaid ? ", unpaid time off" : "")
     + ". To change it, call plan_vacation again with these plus the change.]";
 }
 

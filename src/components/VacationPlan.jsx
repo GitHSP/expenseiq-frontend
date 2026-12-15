@@ -137,6 +137,9 @@ export default function VacationPlan({ plan: p }) {
           value={cad(s.cad)} bar={pct(s.cad)} color={blue}
           sub={`${local(s.daily, s.currency)} a day × ${p.days} days${s.currency !== "CAD" ? ` = ${local(s.total_local, s.currency)}` : ""}`} />
         <Row label="Extras (10%)" value={cad(p.extras)} bar={pct(p.extras)} color={blue} sub="Gifts, local transfers, surprises" />
+        {(p.extra_costs || []).map((x, i) => (
+          <Row key={i} label={<>{x.label}<Tag tone="yours">Added by you</Tag></>} value={cad(x.amount)} bar={pct(x.amount)} color={blue} />
+        ))}
         <div style={{ borderTop: "1px dashed var(--border)", marginTop: 4 }}>
           <Row label="Total" value={cad(total)} strong />
         </div>
@@ -151,7 +154,10 @@ export default function VacationPlan({ plan: p }) {
                 <tr key={i}>
                   <td style={{ padding: "4px 10px 4px 0", color: "var(--muted)", whiteSpace: "nowrap", width: 52 }}>{day(b.date)}</td>
                   <td style={{ padding: "4px 8px 4px 0", color: "var(--text)" }}>{b.label}</td>
-                  <td style={{ padding: "4px 0", textAlign: "right", color: "var(--text)", whiteSpace: "nowrap" }}>{cad(b.amount, true)}</td>
+                  <td style={{ padding: "4px 0", textAlign: "right", color: "var(--text)", whiteSpace: "nowrap" }}>
+                    {b.was && <span style={{ color: "var(--muted)", textDecoration: "line-through", marginRight: 6, fontWeight: 400 }}>{cad(b.was, true)}</span>}
+                    {cad(b.amount, true)}
+                  </td>
                 </tr>
               ))}
               <tr>
@@ -185,6 +191,11 @@ export default function VacationPlan({ plan: p }) {
         {h.left_out_by_you?.length > 0 && (
           <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
             Left out as you asked (this plan only): {[...new Set(h.left_out_by_you.map(b => b.label))].join(", ")}.
+          </div>
+        )}
+        {h.changed?.length > 0 && (
+          <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
+            Changed as you asked (this plan only, your Planner isn't changed): {h.changed.map(c => `${c.name} → ${c.to === "minimum" ? "minimum" : cad(c.to)}`).join(", ")}.
           </div>
         )}
         {h.left_out?.length > 0 && (
