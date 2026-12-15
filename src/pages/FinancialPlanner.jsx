@@ -1012,7 +1012,19 @@ export default function FinancialPlanner({
                 )}
               </div>
 
-              {!emergencyFund.is_funded && parseFloat(emergencyFund.monthly_contribution) > 0 && (
+              {!emergencyFund.is_funded && emergencyFund.forecast && (
+                <div style={{ background:"var(--accent-bg)", border:"1px solid var(--accent-border)", borderRadius:8, padding:"10px 14px", marginBottom:16, fontSize:12, color:C.blue, fontWeight:500 }}>
+                  <Icon name="lightbulb" size={13} style={{ marginRight:6, verticalAlign:"-2px" }} />By your plan you'll reach your goal around{" "}
+                  <strong>{new Date(`${emergencyFund.forecast.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</strong>
+                  {" "}({emergencyFund.forecast.months} month{emergencyFund.forecast.months === 1 ? "" : "s"})
+                  <div style={{ fontWeight:400, color:C.muted, marginTop:4 }}>
+                    {emergencyFund.forecast.deposits} deposits on their real dates
+                    {parseFloat(emergencyFund.forecast.bonus) > 0 ? `, including ${fmt(emergencyFund.forecast.bonus)} from bonus paycheques` : ""}.
+                    {" "}Growth and interest not counted.
+                  </div>
+                </div>
+              )}
+              {!emergencyFund.is_funded && !emergencyFund.forecast && parseFloat(emergencyFund.monthly_contribution) > 0 && (
                 <div style={{ background:"var(--accent-bg)", border:"1px solid var(--accent-border)", borderRadius:8, padding:"10px 14px", marginBottom:16, fontSize:12, color:C.blue, fontWeight:500 }}>
                   <Icon name="lightbulb" size={13} style={{ marginRight:6, verticalAlign:"-2px" }} />At {fmt(emergencyFund.monthly_contribution)}/month you'll reach your goal in{" "}
                   <strong>
