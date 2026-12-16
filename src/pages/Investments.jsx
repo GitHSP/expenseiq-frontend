@@ -5,6 +5,7 @@ import PolicyPlan, { PastePlan } from "../components/PolicyPlan";
 import DocumentsPanel from "../components/DocumentsPanel";
 import AuroraReader from "../components/AuroraReader";
 import InvestRoom from "../components/InvestRoom";
+import PremiumCheck from "../components/PremiumCheck";
 import FundScreener from "../components/FundScreener";
 import { HoldingsEditor, HoldingsTable } from "../components/Holdings";
 import { financialPlannerAPI } from "../utils/api";
@@ -869,6 +870,8 @@ export default function Investments({
       <NetWorth data={worth} getRate={getRate} show={show} display={display} />
 
       <InvestRoom fmt={v => show(v, "CAD")} />
+
+      <PremiumCheck />
 
       <FundScreener showToast={showToast} />
 
