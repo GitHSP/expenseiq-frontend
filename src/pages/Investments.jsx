@@ -288,6 +288,14 @@ function NetWorth({ data, getRate, show, display }) {
 
 // ── Form ──
 
+// The form opens where you tapped (in place of the investment, or under its group's "+ Add")
+// and scrolls to the top of the screen, below the app's header.
+function InPlace({ children }) {
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
+  return <div ref={box} style={{ scrollMarginTop: 84 }}>{children}</div>;
+}
+
 function InvestmentForm({ initial, recurring, onSave, onCancel, saving }) {
   const [f, setF] = useState(initial);
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
@@ -781,7 +789,7 @@ export default function Investments({
   const refreshWorth = () => financialPlannerAPI.getNetWorth().then(setWorth).catch(() => {});
   const replace = inv => { setItems(list => list.map(i => (i.id === inv.id ? inv : i))); refreshWorth(); };
 
-  function openAdd(kind = "insurance") { setForm({ ...EMPTY, kind }); }
+  function openAdd(kind = "insurance", at = "top") { setForm({ ...EMPTY, kind, at }); }
   function openEdit(inv) {
     const f = { ...EMPTY };
     for (const key of Object.keys(EMPTY)) if (inv[key] !== null && inv[key] !== undefined) f[key] = inv[key];
@@ -800,6 +808,7 @@ export default function Investments({
     data.planner_payment = data.recurring_item === "auto" && data.kind !== "fd" ? "auto" : "none";
     data.recurring_item = data.recurring_item && data.recurring_item !== "auto" ? parseInt(data.recurring_item, 10) : null;
     delete data.recurring_item_saved;
+    delete data.at;                                       // where the form was open, not a field
     data.holdings = data.kind === "portfolio"
       ? (data.holdings || []).filter(h => String(h.symbol || "").trim()).map(h => ({ symbol: String(h.symbol).trim().toUpperCase(), target: parseFloat(h.target) || 0 }))
       : [];
@@ -855,6 +864,13 @@ export default function Investments({
     }
   }
 
+  const formHere = form && (
+    <InPlace key={form.id || `${form.at}-${form.kind}`}>
+      <InvestmentForm key={form.id || form.kind} initial={form} recurring={recurring} saving={saving}
+        onSave={save} onCancel={() => setForm(null)} />
+    </InPlace>
+  );
+
   return (
     <div>
       <div className="page-head">
@@ -875,10 +891,7 @@ export default function Investments({
 
       <FundScreener showToast={showToast} />
 
-      {form && (
-        <InvestmentForm key={form.id || form.kind} initial={form} recurring={recurring} saving={saving}
-          onSave={save} onCancel={() => setForm(null)} />
-      )}
+      {form && !form.id && (form.at || "top") === "top" && formHere}
 
       {loading ? (
         <div style={{ color: "var(--muted)", fontSize: 13 }}>Loading…</div>
@@ -903,9 +916,10 @@ export default function Investments({
           <div key={key} style={{ marginBottom: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "6px 0 10px" }}>
               <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)" }}>{v.plural}</div>
-              <button className="btn-secondary" onClick={() => openAdd(key)} style={{ padding: "5px 12px", fontSize: 12 }}>+ Add</button>
+              <button className="btn-secondary" onClick={() => openAdd(key, key)} style={{ padding: "5px 12px", fontSize: 12 }}>+ Add</button>
             </div>
-            {group.map(inv => (
+            {form && !form.id && form.at === key && formHere}
+            {group.map(inv => form?.id === inv.id ? <div key={inv.id}>{formHere}</div> : (
               <InvestmentCard key={inv.id} inv={inv} recurring={recurring} onEdit={openEdit} onDelete={remove}
                 onAddPayment={addPayment} onDeletePayment={deletePayment} onReplace={replace} show={show} display={display} canAurora={canAurora} />
             ))}

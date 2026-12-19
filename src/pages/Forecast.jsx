@@ -65,17 +65,17 @@ function HomeAccountCard({ home, onSaved }) {
   const [error, setError] = useState("");
   const deposits = home?.deposits || [];
   const open = () => setForm(home ? {
-    name: home.name, account_type: home.account_type || "savings", min_balance: n(home.min_balance) ? home.min_balance : "", balance: home.balance, od: n(home.od_used) > 0 || n(home.od_limit) > 0, od_used: n(home.od_used) ? home.od_used : "",
+    name: home.name, od_against: home.od_against ? String(home.od_against) : "", account_type: home.account_type || "savings", min_balance: n(home.min_balance) ? home.min_balance : "", balance: home.balance, od: n(home.od_used) > 0 || n(home.od_limit) > 0, od_used: n(home.od_used) ? home.od_used : "",
     od_limit: n(home.od_limit) ? home.od_limit : "", od_rate: n(home.od_rate) ? home.od_rate : "",
     transfer_mode: home.transfer_mode, monthly_transfer: home.monthly_transfer || "",
     investments: null,                                   // only sent once you tick or untick one
-  } : { name: "India account", account_type: "nre", min_balance: "", balance: "", od: false, od_used: "", od_limit: "", od_rate: "", transfer_mode: "match",
+  } : { name: "India account", od_against: "", account_type: "nre", min_balance: "", balance: "", od: false, od_used: "", od_limit: "", od_rate: "", transfer_mode: "match",
         monthly_transfer: "", investments: null });
   const save = async () => {
     setBusy(true); setError("");
     const { od, investments, ...rest } = form;
     const body = { ...rest, balance_date: new Date().toISOString().slice(0, 10),
-                   ...(od ? {} : { od_used: "0", od_limit: "0", od_rate: "0" }) };
+                   ...(od ? {} : { od_used: "0", od_limit: "0", od_rate: "0", od_against: "" }) };
     // Untouched: the server keeps its own choice (by default every rupee deposit, new ones included).
     if (investments) body.investments = investments;
     try { onSaved(await financialPlannerAPI.saveHomeAccount(body)); setForm(null); }
@@ -114,6 +114,7 @@ function HomeAccountCard({ home, onSaved }) {
               {n(home.min_balance) > 0 && <span style={{ color: "var(--muted)" }}> · keep {inr(home.min_balance)}</span>}
               {n(home.od_used) > 0 && <> · OD used <b style={{ color: "var(--neg-text)" }}>{inr(home.od_used)}</b></>}
               {n(home.od_limit) > 0 && <> of {inr(home.od_limit)} at {n(home.od_rate)}%</>}
+              {home.od_against && <> on {(deposits.find(d => d.id === home.od_against) || {}).name || "an FD"}{home.od_ends && ` until ${new Date(`${home.od_ends}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`}</>}
               {n(home.od_used) > 0 && <> · net <b>{inr(home.net)}</b></>}
               {home.balance_date && <span style={{ color: "var(--muted)" }}> · on {new Date(`${home.balance_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
               <div style={{ fontSize: 12, color: "var(--muted)" }}>
@@ -146,6 +147,27 @@ function HomeAccountCard({ home, onSaved }) {
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, fontSize: 13, color: "var(--text)" }}>
             <input type="checkbox" checked={form.od} onChange={e => setForm({ ...form, od: e.target.checked })} /> I've availed an OD (overdraft) on it
           </label>
+          {form.od && (() => {
+            const fds = deposits.filter(d => d.type === "FD");
+            const fd = fds.find(d => String(d.id) === String(form.od_against));
+            return (
+              <div style={{ marginTop: 8 }}>
+                <label style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>
+                  Taken against
+                  <select className="input" value={form.od_against} onChange={e => setForm({ ...form, od_against: e.target.value })}
+                    style={{ display: "block", width: "100%", marginTop: 4, boxSizing: "border-box" }}>
+                    <option value="">Not against a deposit</option>
+                    {fds.map(d => <option key={d.id} value={d.id}>FD · {d.name}{d.maturity_date ? ` (matures ${new Date(`${d.maturity_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" })})` : ""}</option>)}
+                  </select>
+                  <span style={{ fontSize: 11 }}>
+                    {fds.length === 0 ? "Add the FD on the Invest page (currency ₹) to pick it here."
+                      : fd ? "When it matures, the payout clears what you've used and the OD closes. Banks usually lend up to about 90% of the FD, at its rate plus 1–2%."
+                      : "An OD on an FD ends when the FD matures."}
+                  </span>
+                </label>
+              </div>
+            );
+          })()}
           {form.od && (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
               {field("od_used", "OD used now (₹)", "How much you've drawn")}
