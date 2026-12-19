@@ -43,6 +43,7 @@ function planNote(m) {
     + ((p.home?.changed || []).length ? `, bills changed in the plan: ${p.home.changed.map(c => `${c.name} = ${c.to}`).join(", ")}` : "")
     + ((p.extra_costs || []).length ? `, costs added: ${p.extra_costs.map(c => `${c.label} ${c.amount}`).join(", ")}` : "")
     + (p.pay?.unpaid ? ", unpaid time off" : "")
+    + ((p.home?.no_income || []).length ? `, income not counted while away: ${[...new Set(p.home.no_income.map(r => r.label))].join(", ")}` : "")
     + ". To change it, call plan_vacation again with these plus the change.]";
 }
 

@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { citizenAPI, financialPlannerAPI } from "../utils/api";
+import { ShortfallOptions } from "./Shortfall";
+
 // A vacation plan under Aurora's reply. The server builds it (backend
 // financial_planner/vacation.py); this only lays it out.
 // Status colours always come with a label (Covered / Short), never colour alone.
@@ -64,6 +68,81 @@ function Tile({ label, value, sub, tone }) {
       <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: -0.3, marginTop: 2, ...NUM,
                     color: tone === "warn" ? WARN : tone === "good" ? GOOD : "var(--text)" }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{sub}</div>}
+    </div>
+  );
+}
+
+// "Book this trip": saves it in the Citizenship record; from then on the cash flow,
+// safe to spend and reminders stop income for the days away (backend away.py).
+function BookTrip({ p }) {
+  const [id, setId] = useState(p.booked || null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [check, setCheck] = useState(null);       // the cash flow with this trip, before booking
+  const trip = { left: p.start, returned: p.end, destination: p.destination.replace(/^the /, "") };
+  const tryIt = async () => {
+    setBusy(true); setError("");
+    try {
+      const r = await financialPlannerAPI.getShortfall(trip);
+      if (r.short) { setCheck(r); setBusy(false); return; }
+    } catch { /* the check is a help: book anyway if it can't run */ }
+    await book();
+  };
+  const book = async () => {
+    setBusy(true); setError(""); setCheck(null);
+    try {
+      const r = await citizenAPI.add("trips", { left: p.start, returned: p.end, destination: p.destination.replace(/^the /, ""),
+                                                 reason: "vacation", notes: "Booked from Aurora's trip plan" });
+      const t = (r.trips || []).find(x => x.left === p.start && x.returned === p.end);
+      setId(t ? t.id : true);
+    } catch (e) { setError(e.message || "Couldn't book it."); }
+    setBusy(false);
+  };
+  const undo = async () => {
+    if (id === true) return;
+    setBusy(true); setError("");
+    try { await citizenAPI.remove("trips", id); setId(null); } catch (e) { setError(e.message || "Couldn't undo it."); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ marginTop: 14, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--subtle)" }}>
+      {id ? (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.5 }}>
+            <b style={{ color: GOOD }}>Booked.</b> Your cash flow and safe to spend now leave out income for these days
+            (tips stop; pay is cut for the days away). It's in your Citizenship record too.
+          </div>
+          {id !== true && <button className="btn-secondary" onClick={undo} disabled={busy} style={{ padding: "5px 12px", fontSize: 12 }}>Undo</button>}
+        </div>
+      ) : (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
+            Going ahead? Booking it stops your income for these days in the cash flow and adds it to your Citizenship record.
+          </div>
+          {!check && (
+            <button className="btn-primary" onClick={tryIt} disabled={busy} style={{ padding: "6px 14px", fontSize: 12 }}>
+              {busy ? "Checking…" : "Book this trip"}
+            </button>
+          )}
+        </div>
+      )}
+      {!id && check && (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: check.short ? "var(--warn-text)" : "var(--pos-text)", marginBottom: 4 }}>
+            {check.short
+              ? `With this trip you could run short on ${new Date(`${check.short.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`
+              : "Covered now: your balance stays above zero with this trip."}
+          </div>
+          <ShortfallOptions data={check} onChange={async () => { try { setCheck(await financialPlannerAPI.getShortfall(trip)); } catch {} }} />
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button className="btn-primary" onClick={book} disabled={busy} style={{ padding: "6px 14px", fontSize: 12 }}>
+              {busy ? "Booking…" : check.short ? "Book anyway" : "Book this trip"}
+            </button>
+            <button className="btn-secondary" onClick={() => setCheck(null)} disabled={busy} style={{ padding: "6px 14px", fontSize: 12 }}>Not now</button>
+          </div>
+        </div>
+      )}
+      {error && <div style={{ fontSize: 12, color: "var(--neg-text)", marginTop: 6 }}>{error}</div>}
     </div>
   );
 }
@@ -193,6 +272,11 @@ export default function VacationPlan({ plan: p }) {
             Left out as you asked (this plan only): {[...new Set(h.left_out_by_you.map(b => b.label))].join(", ")}.
           </div>
         )}
+        {h.no_income?.length > 0 && (
+          <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
+            Not counted while you're away: {[...new Set(h.no_income.map(r => r.label))].join(", ")} ({cad(h.no_income_total)}), since you won't be working.
+          </div>
+        )}
         {h.changed?.length > 0 && (
           <div style={{ marginTop: 4, fontSize: 11, color: "var(--muted)" }}>
             Changed as you asked (this plan only, your Planner isn't changed): {h.changed.map(c => `${c.name} → ${c.to === "minimum" ? "minimum" : cad(c.to)}`).join(", ")}.
@@ -261,7 +345,7 @@ export default function VacationPlan({ plan: p }) {
             {c.away_days} days outside Canada.{" "}
             {c.before && c.before === c.after && "Your earliest application date doesn't change."}
             {c.before && c.before !== c.after && <>Your earliest application date moves from <b>{day(c.before)}, {c.before.slice(0, 4)}</b> to <b>{c.after ? `${day(c.after)}, ${c.after.slice(0, 4)}` : "beyond 6 years"}</b>.</>}
-            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Add the trip to your Citizenship record once it's booked.</div>
+            {!p.booked && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>Book the trip below to add it to your Citizenship record.</div>}
           </div>
         </Section>
       )}
@@ -274,6 +358,8 @@ export default function VacationPlan({ plan: p }) {
           </ol>
         </Section>
       )}
+
+      <BookTrip p={p} />
 
       <div style={{ marginTop: 12, fontSize: 11, color: "var(--muted)", lineHeight: 1.4 }}>
         Fares and daily costs marked Estimate are typical figures, not live prices. General information, not financial advice.

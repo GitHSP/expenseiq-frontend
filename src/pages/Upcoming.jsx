@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon, { stripEmoji } from "../components/Icon";
 import ChecklistConfirmModal from "../components/ChecklistConfirmModal";
+import Shortfall from "../components/Shortfall";
 import { updatedAgo } from "../components/AvailableBalance";
 import { accountsAPI, financialPlannerAPI } from "../utils/api";
 import { moneyUnit } from "../utils/money";
@@ -248,6 +249,8 @@ export default function Upcoming({ formatAmount, debts = [], toggleChecklistItem
           ? `Below $0 on ${dayLabel(short.date)} after ${stripEmoji(short.label)} (${fmt(parseFloat(short.balance))})`
           : data.payday ? `You stay above $0 until payday on ${dayLabel(data.payday)}` : "You stay above $0 this month"}</span>
       </div>
+
+      <div style={{ marginTop: 10 }}><Shortfall onChanged={load} /></div>
 
       {msg && <div style={{ marginTop: 10, fontSize: 13, color: "var(--muted)" }} role="status">{msg}</div>}
 

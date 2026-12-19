@@ -4,6 +4,7 @@ import Icon from "./Icon";
 import { financialPlannerAPI } from "../utils/api";
 import { updatedAgo } from "./AvailableBalance";
 import IndiaTransfers from "./IndiaTransfers";
+import Shortfall from "./Shortfall";
 
 // Planner → Cash flow: the bank balance day by day, so a tight week shows up
 // before it happens. The server works in CAD; this shows the app's currency.
@@ -86,6 +87,18 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
             : <><strong style={{ color: "var(--text)" }}>Your balance stays above zero {later || custom ? `from ${shortDay(data.from)} to ${shortDay(data.end)}` : `for the next ${data.days} days`}.</strong> The lowest point is {fmt(lowest)} on {shortDay(data.lowest_date)}.</>}
         </div>
       </div>
+
+      <Shortfall onChanged={onPlannerChanged} />
+
+      {(data.away || []).length > 0 && (
+        <div className="card" style={{ marginBottom: 14, display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <Icon name="calendar" size={16} style={{ flexShrink: 0, marginTop: 2, color: "var(--muted)" }} />
+          <div style={{ fontSize: 13, color: "var(--muted2)", lineHeight: 1.6 }}>
+            {data.away.map(a => <div key={a.left}><strong style={{ color: "var(--text)" }}>Away {shortDay(a.left)} – {shortDay(a.returned)}</strong> ({a.destination}): income is left out for those days.</div>)}
+            <div style={{ fontSize: 12 }}>Change or remove the trip in your Citizenship record.</div>
+          </div>
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 18 }}>
         <Kpi label="Balance now" value={fmt(data.start_balance)}

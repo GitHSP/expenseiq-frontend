@@ -717,6 +717,9 @@ export const financialPlannerAPI = {
   addFund:    async (data) => handleResponse(await authFetch(`${FP_URL}/funds/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify(data) })),
   updateFund: async (id, data) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "PATCH", headers: getHeaders(true), body: JSON.stringify(data) })),
   deleteFund: async (id) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "DELETE", headers: getHeaders(true) })),
+  getShortfall: async (trip) => handleResponse(await authFetch(`${FP_URL}/shortfall/${trip ? `?left=${trip.left}&returned=${trip.returned}&destination=${encodeURIComponent(trip.destination || "")}` : ""}`, { headers: getHeaders(true) })),
+  fixShortfall: async (month, changes) => handleResponse(await authFetch(`${FP_URL}/shortfall/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify({ month, changes }) })),
+  undoShortfallFix: async (id) => handleResponse(await authFetch(`${FP_URL}/shortfall/${id}/`, { method: "DELETE", headers: getHeaders(true) })),
   getPremiumCheck: async () => handleResponse(await authFetch(`${FP_URL}/premium-check/`, { headers: getHeaders(true) })),
   getInvestRoom: async () => handleResponse(await authFetch(`${FP_URL}/invest-room/`, { headers: getHeaders(true) })),
   getNetWorth: async () => {
