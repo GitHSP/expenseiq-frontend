@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Icon from "../components/Icon";
 import { financialPlannerAPI } from "../utils/api";
@@ -12,7 +12,9 @@ const inr = v => `${n(v) < 0 ? "-" : ""}₹${Math.abs(n(v)).toLocaleString("en-I
 const compact = (v, sym = "$") => `${v < 0 ? "-" : ""}${sym}${Math.abs(v) >= 100000 ? `${Math.round(Math.abs(v) / 1000)}k` : Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(1)}k` : Math.round(Math.abs(v))}`;
 const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 const eyebrow = { fontSize: 11, fontWeight: 600, color: "var(--muted2)", textTransform: "uppercase", letterSpacing: "0.5px" };
-const MARK_ICON = { debt: "check-circle", ends: "calendar", matures: "coins", trip: "plane" };
+const MARK_ICON = { debt: "check-circle", ends: "calendar", matures: "coins", trip: "plane", warn: "warning" };
+const ACCOUNT_TYPES = [["savings", "Savings"], ["nre", "NRE savings"], ["nro", "NRO savings"], ["current", "Current"]];
+const typeLabel = t => (ACCOUNT_TYPES.find(a => a[0] === t) || [, "Savings"])[1];
 
 function Tile({ label, value, sub, tone }) {
   return (
@@ -24,7 +26,7 @@ function Tile({ label, value, sub, tone }) {
   );
 }
 
-function BalanceChart({ title, rows, pick, fmt, sym, color }) {
+function BalanceChart({ title, rows, pick, fmt, sym, color, minLine }) {
   const data = rows.map(r => ({ label: r.label, v: n(pick(r)) }));
   return (
     <div className="card" style={{ marginBottom: 14 }}>
@@ -36,6 +38,8 @@ function BalanceChart({ title, rows, pick, fmt, sym, color }) {
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted2)" }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={20} />
             <YAxis tickFormatter={v => compact(v, sym)} tick={{ fontSize: 11, fill: "var(--muted2)" }} tickLine={false} axisLine={false} width={48} />
             <ReferenceLine y={0} stroke="var(--muted)" strokeDasharray="4 3" />
+            {minLine > 0 && <ReferenceLine y={minLine} stroke="var(--warn-text)" strokeDasharray="4 3"
+              label={{ value: `Minimum ${fmt(minLine)}`, position: "insideTopLeft", fontSize: 10, fill: "var(--warn-text)" }} />}
             <Tooltip formatter={v => [fmt(v), "At the end"]}
               contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--text)" }}
               labelStyle={{ color: "var(--muted2)", marginBottom: 2 }} />
@@ -51,15 +55,21 @@ const money = (v, c) => c === "INR" ? inr(v) : c === "CAD" ? cad(v) : `${c} ${n(
 
 function HomeAccountCard({ home, onSaved }) {
   const [form, setForm] = useState(null);
+  const box = useRef(null);
+  const editing = !!form;
+  // Opening the form brings it to the top of the screen (below the app's header).
+  useEffect(() => {
+    if (editing) box.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editing]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const deposits = home?.deposits || [];
   const open = () => setForm(home ? {
-    name: home.name, balance: home.balance, od: n(home.od_used) > 0 || n(home.od_limit) > 0, od_used: n(home.od_used) ? home.od_used : "",
+    name: home.name, account_type: home.account_type || "savings", min_balance: n(home.min_balance) ? home.min_balance : "", balance: home.balance, od: n(home.od_used) > 0 || n(home.od_limit) > 0, od_used: n(home.od_used) ? home.od_used : "",
     od_limit: n(home.od_limit) ? home.od_limit : "", od_rate: n(home.od_rate) ? home.od_rate : "",
     transfer_mode: home.transfer_mode, monthly_transfer: home.monthly_transfer || "",
     investments: null,                                   // only sent once you tick or untick one
-  } : { name: "India account", balance: "", od: false, od_used: "", od_limit: "", od_rate: "", transfer_mode: "match",
+  } : { name: "India account", account_type: "nre", min_balance: "", balance: "", od: false, od_used: "", od_limit: "", od_rate: "", transfer_mode: "match",
         monthly_transfer: "", investments: null });
   const save = async () => {
     setBusy(true); setError("");
@@ -93,13 +103,15 @@ function HomeAccountCard({ home, onSaved }) {
   };
   const linked = deposits.filter(d => d.linked);
   return (
-    <div className="card" style={{ marginBottom: 14 }}>
+    <div className="card" ref={box} style={{ marginBottom: 14, scrollMarginTop: 84 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <div style={eyebrow}>{home ? home.name : "India account"}</div>
           {home ? (
             <div style={{ fontSize: 13, color: "var(--text)", marginTop: 4, lineHeight: 1.6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, background: "var(--subtle)", color: "var(--muted)", borderRadius: 4, padding: "1px 6px", marginRight: 6 }}>{typeLabel(home.account_type)}</span>
               Balance <b>{inr(home.balance)}</b>
+              {n(home.min_balance) > 0 && <span style={{ color: "var(--muted)" }}> · keep {inr(home.min_balance)}</span>}
               {n(home.od_used) > 0 && <> · OD used <b style={{ color: "var(--neg-text)" }}>{inr(home.od_used)}</b></>}
               {n(home.od_limit) > 0 && <> of {inr(home.od_limit)} at {n(home.od_rate)}%</>}
               {n(home.od_used) > 0 && <> · net <b>{inr(home.net)}</b></>}
@@ -119,7 +131,17 @@ function HomeAccountCard({ home, onSaved }) {
         <div style={{ marginTop: 12 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {field("name", "Account name", "e.g. Savings account in India", true)}
+            <label style={{ display: "block", fontSize: 12, color: "var(--muted)", flex: "1 1 150px" }}>
+              Account type
+              <select className="input" value={form.account_type} onChange={e => setForm({ ...form, account_type: e.target.value })}
+                style={{ display: "block", width: "100%", marginTop: 4, boxSizing: "border-box" }}>
+                {ACCOUNT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
             {field("balance", "Balance today (₹)", "What's in the account, before the OD")}
+            {field("min_balance", "Minimum balance (₹)", "The bank's minimum, e.g. 15000")}
           </div>
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, fontSize: 13, color: "var(--text)" }}>
             <input type="checkbox" checked={form.od} onChange={e => setForm({ ...form, od: e.target.checked })} /> I've availed an OD (overdraft) on it
@@ -200,7 +222,7 @@ function Period({ r, india, open, toggle }) {
         style={{ all: "unset", cursor: "pointer", display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, boxSizing: "border-box" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 14, color: "var(--text)" }}>
           <Icon name={open ? "chevron-up" : "chevron-down"} size={14} style={{ color: "var(--muted)" }} />{r.label}
-          {low && <Icon name="warning" size={13} style={{ color: "var(--warn-text)" }} aria-label="dips below zero" />}
+          {(low || (india && r.india?.below_min)) && <Icon name="warning" size={13} style={{ color: "var(--warn-text)" }} aria-label={low ? "dips below zero" : "India account below its minimum"} />}
         </span>
         <span style={{ textAlign: "right" }}>
           <span style={{ fontSize: 11, color: "var(--muted2)", marginRight: 6 }}>Bank at end</span>
@@ -214,7 +236,7 @@ function Period({ r, india, open, toggle }) {
         <Stat label="Savings" value={cad(r.saving)} />
         {n(r.to_india) > 0 && <Stat label="Sent to India" value={cad(r.to_india)} />}
         <Stat label="Debt left" value={r.debts_left === null ? "—" : cad(r.debts_left)} />
-        {india && r.india && <Stat label="India at end" value={inr(r.india.end)} tone={r.india.over_od ? "var(--neg-text)" : null} />}
+        {india && r.india && <Stat label="India at end" value={inr(r.india.end)} tone={r.india.over_od ? "var(--neg-text)" : r.india.below_min ? "var(--warn-text)" : null} />}
       </div>
       {open && (
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border2)" }}>
@@ -237,6 +259,7 @@ function Period({ r, india, open, toggle }) {
               {n(r.india.maturities) > 0 && ` + ${inr(r.india.maturities)} payouts`} · out {inr(r.india.payments)}
               {n(r.india.od_interest) > 0 && ` · OD interest ${inr(r.india.od_interest)}`}
               {r.india.over_od && <span style={{ color: "var(--neg-text)", fontWeight: 600 }}> · over the OD limit</span>}
+              {!r.india.over_od && r.india.below_min && <span style={{ color: "var(--warn-text)", fontWeight: 600 }}> · below the minimum balance</span>}
             </div>
           )}
         </div>
@@ -295,7 +318,7 @@ export default function Forecast() {
       </div>
 
       <BalanceChart title="Canadian bank balance (end of each period)" rows={rows} pick={r => r.canada_end} fmt={cad} sym="$" color={blue} />
-      {india && <BalanceChart title={`${data.home?.name || "India account"} (₹, end of each period)`} rows={rows} pick={r => r.india?.end} fmt={inr} sym="₹" color={green} />}
+      {india && <BalanceChart title={`${data.home?.name || "India account"} (₹, end of each period)`} rows={rows} pick={r => r.india?.end} fmt={inr} sym="₹" color={green} minLine={n(data.home.min_balance)} />}
 
       <Periods rows={rows} india={india} open={open} setOpen={setOpen} />
 
@@ -304,7 +327,7 @@ export default function Forecast() {
           <div className="card-title" style={{ marginBottom: 8 }}>Along the way</div>
           {data.milestones.map((m, i) => (
             <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid var(--border2)" : "none", fontSize: 13 }}>
-              <Icon name={MARK_ICON[m.kind] || "calendar"} size={15} style={{ color: m.kind === "debt" ? "var(--pos-text)" : "var(--muted)", flexShrink: 0, marginTop: 2 }} />
+              <Icon name={MARK_ICON[m.kind] || "calendar"} size={15} style={{ color: m.kind === "debt" ? "var(--pos-text)" : m.kind === "warn" ? "var(--warn-text)" : "var(--muted)", flexShrink: 0, marginTop: 2 }} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ color: "var(--text)", overflowWrap: "anywhere" }}>{m.text}</div>
                 <div style={{ fontSize: 12, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
