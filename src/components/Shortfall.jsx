@@ -46,7 +46,9 @@ export function ShortfallOptions({ data, onChange, compact = false }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>{o.label}</div>
                 <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                  Frees {money(o.frees)} ·{" "}
+                  {o.pays_less && n(o.pays_less) - n(o.frees) >= 1
+                    ? <>Pays {money(o.pays_less)} less that month; your lowest balance rises {money(o.frees)} ·{" "}</>
+                    : <>Frees {money(o.frees)} ·{" "}</>}
                   <span style={{ color: o.covers ? "var(--pos-text)" : "var(--warn-text)", fontWeight: 600 }}>
                     {o.covers ? "covers it" : `not enough alone (lowest ${money(o.lowest_after ?? -(n(s.gap) - n(o.frees)))})`}
                   </span>

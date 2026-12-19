@@ -36,13 +36,14 @@ import { exportToCSV } from "./utils/helpers";
 import { applyUserCategories, NAV_ITEMS } from "./constants/categories";
 import AdminUsers from "./pages/AdminUsers";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { categoriesAPI, financialPlannerAPI } from "./utils/api";
+import { accountsAPI, categoriesAPI, financialPlannerAPI } from "./utils/api";
 
 import FinancialPlanner   from "./pages/FinancialPlanner";
 import AssistantWidget    from "./components/AssistantWidget";
 import Activity           from "./pages/Activity";
 import Accounts           from "./pages/Accounts";
 import Investments        from "./pages/Investments";
+import Forecast           from "./pages/Forecast";
 import MyDay from "./pages/MyDay";
 import Upcoming from "./pages/Upcoming";
 import Citizenship from "./pages/Citizenship";
@@ -97,6 +98,9 @@ export default function App() {
     if (user && !navIds.split(",").includes(view)) setView(navIds.split(",")[0]);
   }, [user, view, navIds]);
   const [accountsKey, setAccountsKey] = useState(0);   // bumped after an import to refresh Accounts
+  // Accounts → Review: duplicates and transactions needing a category (the badge on Accounts)
+  const [reviewCount, setReviewCount] = useState(0);
+  const [reviewKey, setReviewKey] = useState(0);
   // The user's categories (hidden ones left out, their own added) for every picker and chart.
   const [, setCategoriesVersion] = useState(0);
   const applyCategories = rows => { applyUserCategories(rows); setCategoriesVersion(v => v + 1); };
@@ -168,7 +172,8 @@ useEffect(() => {
     if (touches("add_income")) {
       reloadIncome({ silent: true });
     }
-    if (touches("add_rule")) {          // rules can rename, recategorise or remove imported entries
+    if (touches("resolve_review")) setReviewKey(k => k + 1);
+    if (touches("add_rule", "resolve_review")) {          // rules can rename, recategorise or remove imported entries
       reloadExpenses({ silent: true });
       reloadIncome({ silent: true });
       setAccountsKey(k => k + 1);
@@ -214,6 +219,10 @@ useEffect(() => {
   const { toast, showToast } = useToast();
 
   // ── Notification badges ───────────────────
+  useEffect(() => {
+    if (!user?.id) return;
+    accountsAPI.review(true).then(r => setReviewCount(r.count || 0)).catch(() => {});
+  }, [user?.id, accountsKey, reviewKey]);
   const todayDay = new Date().getDate();
   const overdueCount = checklist.filter(
     i => !i.is_completed && i.due_day && i.due_day < todayDay
@@ -223,6 +232,7 @@ useEffect(() => {
   ).length;
   const badges = {
     payments: overdueCount + dueSoonCount,
+    accounts: reviewCount,
   };
 
   // ── Auth pages ────────────────────────────
@@ -511,6 +521,8 @@ async function handleLogout() {
           <Accounts
             formatAmount={formatAmount}
             refreshKey={accountsKey}
+            reviewCount={reviewCount}
+            onReviewed={() => setReviewKey(k => k + 1)}
             onImport={() => setShowImport(true)}
             onDebtsChanged={() => reloadPlanner({ silent: true })}
             onEntriesDeleted={({ deleted_expenses, deleted_income, silent }) => {
@@ -531,6 +543,8 @@ async function handleLogout() {
                       onOpenCitizen={can("citizen") ? () => setView("citizen") : undefined} />;
       case "citizen":
         return <Citizenship />;
+      case "forecast":
+        return <Forecast />;
       case "investments":
         return <Investments getRate={getRate} currency={currency} formatAmount={formatAmount}
                             showToast={showToast} recurring={recurring} canAurora={can("aurora")}

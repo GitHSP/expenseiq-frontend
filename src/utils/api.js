@@ -330,6 +330,10 @@ export const categoriesAPI = {
 };
 
 export const accountsAPI = {
+  review: async (countOnly) => handleResponse(await authFetch(`${BASE_URL}/statements/review/${countOnly ? "?count=1" : ""}`, { headers: getHeaders(true) })),
+  resolveReview: async (body) => handleResponse(await authFetch(`${BASE_URL}/statements/review/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify(body),
+  })),
   list: async () => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/`, { headers: getHeaders(true) })),
   available: async () => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/available/`, { headers: getHeaders(true) })),
   update: async (id, changes) => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/${id}/`, {
@@ -717,6 +721,9 @@ export const financialPlannerAPI = {
   addFund:    async (data) => handleResponse(await authFetch(`${FP_URL}/funds/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify(data) })),
   updateFund: async (id, data) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "PATCH", headers: getHeaders(true), body: JSON.stringify(data) })),
   deleteFund: async (id) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "DELETE", headers: getHeaders(true) })),
+  getForecast: async () => handleResponse(await authFetch(`${FP_URL}/forecast/`, { headers: getHeaders(true) })),
+  saveHomeAccount: async (data) => handleResponse(await authFetch(`${FP_URL}/home-account/`, { method: "PUT", headers: getHeaders(true), body: JSON.stringify(data) })),
+  deleteHomeAccount: async () => handleResponse(await authFetch(`${FP_URL}/home-account/`, { method: "DELETE", headers: getHeaders(true) })),
   getShortfall: async (trip) => handleResponse(await authFetch(`${FP_URL}/shortfall/${trip ? `?left=${trip.left}&returned=${trip.returned}&destination=${encodeURIComponent(trip.destination || "")}` : ""}`, { headers: getHeaders(true) })),
   fixShortfall: async (month, changes) => handleResponse(await authFetch(`${FP_URL}/shortfall/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify({ month, changes }) })),
   undoShortfallFix: async (id) => handleResponse(await authFetch(`${FP_URL}/shortfall/${id}/`, { method: "DELETE", headers: getHeaders(true) })),

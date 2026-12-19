@@ -5,6 +5,7 @@ import {
 import Icon from "../components/Icon";
 import { BalanceEditor } from "../components/AvailableBalance";
 import DocumentsPanel from "../components/DocumentsPanel";
+import ReviewTab from "../components/ReviewTab";
 import { accountsAPI, financialPlannerAPI } from "../utils/api";
 
 // Accounts: every bank account and card the user has uploaded statements for.
@@ -13,6 +14,7 @@ import { accountsAPI, financialPlannerAPI } from "../utils/api";
 //                   the statements, as a list or month by month
 //   Transactions  — everything on one account (or all) in a month, including
 //                   transfers and card payments that aren't expenses
+//   Review        — duplicates, rows not counted, and merchants to sort (ReviewTab)
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July",
@@ -51,7 +53,7 @@ function Badge({ color, children, title }) {
   );
 }
 
-function Tabs({ tab, setTab }) {
+function Tabs({ tab, setTab, reviewCount }) {
   return (
     <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "var(--card)", border: "1px solid var(--border)",
                   borderRadius: 10, padding: 4, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
@@ -60,6 +62,7 @@ function Tabs({ tab, setTab }) {
         { id: "cards",        label: "Cards",        icon: "credit-card" },
         { id: "recurring",    label: "Recurring",    icon: "repeat" },
         { id: "transactions", label: "Transactions", icon: "receipt" },
+        { id: "review",       label: "Review",       icon: "check-circle", badge: reviewCount },
       ].map(t => (
         <button key={t.id} onClick={() => setTab(t.id)} style={{
           background: tab === t.id ? "var(--accent)" : "transparent", color: tab === t.id ? "var(--accent-ink)" : "var(--muted)",
@@ -67,6 +70,7 @@ function Tabs({ tab, setTab }) {
           cursor: "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 6,
         }}>
           <Icon name={t.icon} size={14} /> {t.label}
+          {t.badge > 0 && <span style={{ background: "#e11d48", color: "#fff", borderRadius: 9, fontSize: 10, fontWeight: 700, padding: "1px 6px" }}>{t.badge}</span>}
         </button>
       ))}
     </div>
@@ -1057,8 +1061,8 @@ function RulesPanel({ onChanged, fmt = v => `$${v}` }) {
 
 // ─────────────────────────────────────────────
 
-export default function Accounts({ formatAmount, onImport, refreshKey, onEntriesDeleted, onDebtsChanged }) {
-  const [tab, setTab] = useState("overview");
+export default function Accounts({ formatAmount, onImport, refreshKey, onEntriesDeleted, onDebtsChanged, reviewCount, onReviewed, startTab }) {
+  const [tab, setTab] = useState(startTab || "overview");
   const [data, setData] = useState(null);
   const [recurring, setRecurring] = useState({ items: [], monthly_total: "0.00" });
   const [summary, setSummary] = useState(null);
@@ -1129,7 +1133,7 @@ export default function Accounts({ formatAmount, onImport, refreshKey, onEntries
 
       {data && accounts.length > 0 && (
         <>
-          <Tabs tab={tab} setTab={setTab} />
+          <Tabs tab={tab} setTab={setTab} reviewCount={reviewCount} />
 
           {tab === "overview" && (
             <>
@@ -1166,6 +1170,10 @@ export default function Accounts({ formatAmount, onImport, refreshKey, onEntries
           )}
 
           {tab === "recurring" && <RecurringTab recurring={recurring} accounts={accounts} months={months} fmt={fmt} />}
+
+          {tab === "review" && (
+            <ReviewTab fmt={fmt} onChanged={() => { onReviewed?.(); onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true }); }} />
+          )}
 
           {tab === "transactions" && (
             <TransactionsTab accounts={accounts} months={months} filter={filter} setFilter={setFilter} fmt={fmt}
