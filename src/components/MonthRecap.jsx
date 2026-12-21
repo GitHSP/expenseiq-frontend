@@ -105,11 +105,14 @@ export default function MonthRecap({ fmt }) {
                 <div className="card" style={{ padding: 0, overflow: "hidden" }}>
                   {data.plan.items.filter(p => p.category !== "income").slice(0, 12).map((p, i) => {
                     const diff = num(p.actual) - num(p.planned);
-                    const missing = num(p.actual) === 0;
+                    // "counted under 'Groceries'": its spending shows on that line, so it isn't missing.
+                    const under = /^counted under '(.+)'$/.exec(p.status || "");
+                    const missing = num(p.actual) === 0 && !under;
                     return <Row key={`${p.item}-${i}`} first={!i} name={p.item}
-                      value={missing ? "Not found" : fmt(p.actual)}
-                      sub={`Planned ${fmt(p.planned)}${!missing && Math.abs(diff) >= 1 ? ` · ${diff > 0 ? "+" : "−"}${fmt(Math.abs(diff))}` : ""}`}
-                      tone={missing ? "var(--warn-text)" : diff > 1 ? "var(--neg-text)" : undefined} />;
+                      value={under ? "In another line" : missing ? "Not found" : fmt(p.actual)}
+                      sub={under ? `Planned ${fmt(p.planned)} · counted under ${under[1]}`
+                        : `Planned ${fmt(p.planned)}${!missing && Math.abs(diff) >= 1 ? ` · ${diff > 0 ? "+" : "−"}${fmt(Math.abs(diff))}` : ""}`}
+                      tone={missing ? "var(--warn-text)" : !under && diff > 1 ? "var(--neg-text)" : undefined} />;
                   })}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--muted)", margin: "6px 2px 0" }}>
