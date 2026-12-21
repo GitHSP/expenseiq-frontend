@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 // A chart under one of Aurora's replies. The server builds it from the app's own
 // figures (backend assistant/charts.py):
@@ -110,8 +110,14 @@ export default function AuroraChart({ chart }) {
       <BarChart data={chart.data} margin={{ top: 6, right: 8, left: -6, bottom: 0 }} barGap={2} barCategoryGap="28%">
         {grid}
         <XAxis dataKey={chart.x} tick={axis} tickLine={false} axisLine={false} tickMargin={6} />
-        <YAxis tick={axis} tickFormatter={tick} tickLine={false} axisLine={false} width={50} tickCount={4} />
+        <YAxis tick={axis} tickFormatter={tick} tickLine={false} axisLine={false} width={50} tickCount={4}
+          domain={chart.ref ? [0, dataMax => Math.max(dataMax, chart.ref.value) * 1.05] : undefined} />
         {tooltip({ fill: "var(--border)", opacity: 0.35 })}
+        {/* A line to stay under, e.g. 90% of a card's limit */}
+        {chart.ref && (
+          <ReferenceLine y={chart.ref.value} stroke="var(--muted)" strokeDasharray="5 4" strokeWidth={1.5} ifOverflow="extendDomain"
+            label={{ value: chart.ref.label, position: "insideTopRight", fill: "var(--muted)", fontSize: 11 }} />
+        )}
         {series.map(s => (
           <Bar key={s.key} dataKey={s.key} name={s.name} fill={colorOf(s.key)} radius={[4, 4, 0, 0]} maxBarSize={22}
             isAnimationActive={false} />
