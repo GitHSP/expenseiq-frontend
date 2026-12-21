@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { financialPlannerAPI }              from "../utils/api";
 
 export function useFinancialPlanner(userId) {
@@ -8,6 +8,12 @@ export function useFinancialPlanner(userId) {
   const [currentPlan,   setCurrentPlan]   = useState(null);
   const [checklist,     setChecklist]     = useState([]);
   const [loaded,        setLoaded]        = useState(false);
+  // Which user the data was loaded for: right after sign-in, `loaded` is still
+  // true from the signed-out state for a moment - this keeps it false until
+  // this user's data is in (no flash of an empty app).
+  const [loadedFor, setLoadedFor] = useState(undefined);
+  const userRef = useRef(userId);
+  userRef.current = userId;
   const [error,         setError]         = useState(null);
   const [rolledOver,    setRolledOver]    = useState(false);
 
@@ -50,6 +56,7 @@ export function useFinancialPlanner(userId) {
       console.error("Failed to load financial planner:", err);
     } finally {
       setLoaded(true);
+      setLoadedFor(userRef.current);
     }
   }, []);
 
@@ -64,6 +71,7 @@ export function useFinancialPlanner(userId) {
       setCurrentPlan(null);
       setChecklist([]);
       setLoaded(true);
+      setLoadedFor(userId);
       return;
     }
     loadData();
@@ -202,7 +210,7 @@ export function useFinancialPlanner(userId) {
 
   return {
     debts, recurring, emergencyFund, currentPlan, checklist,
-    loaded, error, rolledOver,
+    loaded: loaded && loadedFor === userId, error, rolledOver,
     addDebt, updateDebt, deleteDebt, setDebtOrder,
     addRecurring, updateRecurring, deleteRecurring,
     updateEmergencyFund,

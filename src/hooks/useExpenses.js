@@ -1,9 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { expensesAPI }                      from "../utils/api";
 
 export function useExpenses(userId) {
   const [expenses, setExpenses] = useState([]);
   const [loaded,   setLoaded]   = useState(false);
+  // Which user the data was loaded for: right after sign-in, `loaded` is still
+  // true from the signed-out state for a moment - this keeps it false until
+  // this user's data is in (no flash of an empty app).
+  const [loadedFor, setLoadedFor] = useState(undefined);
+  const userRef = useRef(userId);
+  userRef.current = userId;
   const [error,    setError]    = useState(null);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
@@ -11,8 +17,6 @@ export function useExpenses(userId) {
       if (!silent) setLoaded(false);
       const token = localStorage.getItem("access_token");
       if (!token) { setLoaded(true); return; }
-
-      if (!silent) await new Promise(resolve => setTimeout(resolve, 300));
 
       const expensesData = await expensesAPI.getAll();
       setExpenses(Array.isArray(expensesData) ? expensesData : []);
@@ -23,6 +27,7 @@ export function useExpenses(userId) {
       setExpenses([]);
     } finally {
       setLoaded(true);
+      setLoadedFor(userRef.current);
     }
   }, []);
 
@@ -33,6 +38,7 @@ export function useExpenses(userId) {
     if (!userId) {
       setExpenses([]);
       setLoaded(true);
+      setLoadedFor(userId);
       return;
     }
     loadData();
@@ -98,7 +104,7 @@ export function useExpenses(userId) {
   }
 
   return {
-    expenses, loaded, error,
+    expenses, loaded: loaded && loadedFor === userId, error,
     addExpense, updateExpense, deleteExpense, bulkDeleteExpenses,
     reload: loadData,
   };

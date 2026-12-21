@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { incomeAPI } from "../utils/api";
 
 export const INCOME_CATEGORIES = [
@@ -15,6 +15,12 @@ export const INCOME_CATEGORIES = [
 export function useIncome(userId) {
   const [incomes, setIncomes] = useState([]);
   const [loaded,  setLoaded]  = useState(false);
+  // Which user the data was loaded for: right after sign-in, `loaded` is still
+  // true from the signed-out state for a moment - this keeps it false until
+  // this user's data is in (no flash of an empty app).
+  const [loadedFor, setLoadedFor] = useState(undefined);
+  const userRef = useRef(userId);
+  userRef.current = userId;
   const [error,   setError]   = useState(null);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
@@ -22,8 +28,6 @@ export function useIncome(userId) {
       if (!silent) setLoaded(false);
       const token = localStorage.getItem("access_token");
       if (!token) { setLoaded(true); return; }
-
-      if (!silent) await new Promise(resolve => setTimeout(resolve, 300));
 
       const data = await incomeAPI.getAll();
       setIncomes(Array.isArray(data) ? data : []);
@@ -33,6 +37,7 @@ export function useIncome(userId) {
       setIncomes([]);
     } finally {
       setLoaded(true);
+      setLoadedFor(userRef.current);
     }
   }, []);
 
@@ -43,6 +48,7 @@ export function useIncome(userId) {
     if (!userId) {
       setIncomes([]);
       setLoaded(true);
+      setLoadedFor(userId);
       return;
     }
     loadData();
@@ -99,7 +105,7 @@ export function useIncome(userId) {
   }
 
   return {
-    incomes, loaded, error,
+    incomes, loaded: loaded && loadedFor === userId, error,
     addIncome, updateIncome, deleteIncome, bulkDeleteIncomes,
     reload: loadData,
   };
