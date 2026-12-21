@@ -1,4 +1,5 @@
 import "./styles/global.css";
+import Splash from "./components/Splash";
 import { useState, useEffect } from "react";
 
 
@@ -284,49 +285,10 @@ useEffect(() => {
     );
   }
 
-  // ── Skeleton loading ──────────────────────
+  // ── Loading screen ────────────────────────
   if (loading || !loaded || !incomeLoaded || !plannerLoaded) {
-    return (
-      <div style={{
-        display:    "flex",
-        minHeight:  "100vh",
-        background: "var(--bg)",
-        fontFamily: "'Inter', sans-serif",
-      }}>
-        {/* Fake sidebar */}
-        <div style={{
-          width:       248,
-          background:  "var(--card)",
-          borderRight: "1px solid var(--border)",
-          padding:     "20px 16px",
-          flexShrink:  0,
-        }}>
-          <div style={{ display:"flex", gap:8, marginBottom:28, alignItems:"center" }}>
-            <div style={{ width:10, height:10, borderRadius:"50%", background:"var(--border)" }} />
-            <div style={{ width:80, height:14, borderRadius:6, background:"var(--border)" }} />
-          </div>
-          {[1,2,3,4,5,6].map(i => (
-            <div key={i} style={{ height:36, borderRadius:8, background:"var(--bg)", marginBottom:6 }} />
-          ))}
-        </div>
-        {/* Fake content */}
-        <div style={{ flex:1, padding:"32px" }}>
-          <div style={{ width:160, height:28, borderRadius:8, background:"var(--border)", marginBottom:8 }} />
-          <div style={{ width:120, height:14, borderRadius:6, background:"var(--subtle2)", marginBottom:28 }} />
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:16, marginBottom:24 }}>
-            {[1,2,3,4].map(i => (
-              <div key={i} style={{ height:110, borderRadius:12, background:"linear-gradient(135deg,var(--border),var(--subtle2))" }} />
-            ))}
-          </div>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
-            {[1,2].map(i => (
-              <div key={i} style={{ height:280, borderRadius:12, background:"var(--card)", border:"1px solid var(--border)" }} />
-            ))}
-          </div>
-        </div>
-        <style>{`@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }`}</style>
-      </div>
-    );
+    return <Splash done={{ auth: !loading, data: !loading && loaded, income: !loading && incomeLoaded,
+                           planner: !loading && plannerLoaded }} />;
   }
 
   // ─────────────────────────────────────────
@@ -571,7 +533,7 @@ async function handleLogout() {
   // MAIN RENDER
   // ─────────────────────────────────────────
   return (
-    <div className="app">
+    <div className="app app-in">
 
       <Toast toast={toast} />
 

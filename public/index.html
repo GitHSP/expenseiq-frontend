@@ -8,14 +8,38 @@
     <script src="%PUBLIC_URL%/theme-init.js"></script>
     <style>
       html.pre-dark, html.pre-dark body { background: #0a0a0a; }
-      /* Loading screen, shown until the app replaces it */
-      .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-              gap: 10px; font-family: Inter, Arial, sans-serif; color: #111; }
-      html.pre-dark .boot { color: #fff; }
-      .boot img { width: 72px; height: 72px; border-radius: 18px; animation: boot 1.4s ease-in-out infinite; }
-      .boot b { font-size: 22px; letter-spacing: -0.3px; }
-      .boot span { font-size: 12px; color: #9ca3af; letter-spacing: 0.4px; margin-top: -6px; }
-      @keyframes boot { 50% { transform: scale(0.94); opacity: 0.8; } }
+      /* Loading screen: the same one from the first paint until the app is ready
+         (src/components/Splash.jsx renders this markup with real progress). */
+      .boot { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; padding: 24px; background: #f6f8fa; color: #0d0d0d;
+              font-family: Inter, -apple-system, "Segoe UI", Arial, sans-serif; animation: boot-in .45s ease-out both; }
+      html.pre-dark .boot, body.dark .boot { background: #0a0a0a; color: #e8e8e8; }
+      .boot-mark { position: relative; width: 76px; height: 76px; margin-bottom: 18px; }
+      .boot-mark img { width: 76px; height: 76px; border-radius: 20px; display: block;
+                       box-shadow: 0 10px 30px rgba(0,0,0,.12); animation: boot-breathe 2.6s ease-in-out infinite; }
+      html.pre-dark .boot-mark img, body.dark .boot-mark img { box-shadow: 0 10px 34px rgba(227,179,65,.16); }
+      .boot-mark::after { content: ""; position: absolute; inset: -10px; border-radius: 28px; pointer-events: none;
+                          border: 1px solid rgba(201,150,44,.35); animation: boot-ring 2.6s ease-in-out infinite; }
+      .boot-name { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; }
+      .boot-tag { font-size: 12px; color: #888; letter-spacing: .6px; margin-top: 3px; }
+      .boot-track { width: 180px; height: 3px; border-radius: 3px; margin-top: 26px; overflow: hidden;
+                    background: rgba(0,0,0,.08); }
+      html.pre-dark .boot-track, body.dark .boot-track { background: rgba(255,255,255,.1); }
+      .boot-bar { height: 100%; width: 12%; border-radius: 3px; background: linear-gradient(90deg, #c9962c, #e3b341);
+                  transition: width .5s cubic-bezier(.2,.8,.2,1); }
+      .boot-bar.boot-wait { width: 30%; animation: boot-slide 1.3s ease-in-out infinite; }
+      .boot-status { font-size: 12.5px; color: #888; margin-top: 12px; min-height: 18px; text-align: center; }
+      .boot-slow { font-size: 11.5px; color: #999; margin-top: 6px; max-width: 260px; text-align: center; line-height: 1.5;
+                   animation: boot-in .4s ease-out both; }
+      @keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes boot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(.965); } }
+      @keyframes boot-ring { 0%, 100% { opacity: .15; transform: scale(.96); } 50% { opacity: .6; transform: scale(1); } }
+      @keyframes boot-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot, .boot-slow { animation: none; }
+        .boot-mark img, .boot-mark::after, .boot-bar.boot-wait { animation: none; }
+        .boot-bar { transition: none; }
+      }
     </style>
     <meta
       name="description"
@@ -44,7 +68,7 @@
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"><div class="boot"><img src="%PUBLIC_URL%/logo192.png" alt="" /><b>Glacier</b><span>Money manager</span></div></div>
+    <div id="root"><div class="boot" role="status" aria-label="Loading Glacier"><div class="boot-mark"><img src="%PUBLIC_URL%/logo192.png" alt="" /></div><div class="boot-name">Glacier</div><div class="boot-tag">Money manager</div><div class="boot-track"><div class="boot-bar boot-wait"></div></div><div class="boot-status">Starting…</div></div></div>
     <!--
       This HTML file is a template.
       If you open it directly in the browser, you will see an empty page.
