@@ -77,17 +77,23 @@ function QuickList({ yours, common, onAsk, onHide }) {
   );
 }
 
-const ALERT_COLORS = { danger: "#e11d48", warning: "#d97706", info: "var(--accent)" };
+const ALERT_COLORS = { danger: "#e11d48", warning: "#d97706", info: "var(--accent)", good: "#059669" };
 
-// Things Aurora would flag right now, shown before the first message.
+// Things Aurora would flag right now, and what she's noticed on her own (good
+// news too), shown before the first message.
 function Heads({ onAsk }) {
-  const [alerts, setAlerts] = useState([]);
+  const [data, setData] = useState({ alerts: [], noticed: [] });
   useEffect(() => {
     let alive = true;
-    assistantAPI.alerts().then(d => alive && setAlerts(d.alerts || [])).catch(() => {});
+    assistantAPI.alerts().then(d => alive && setData({ alerts: d.alerts || [], noticed: d.noticed || [] })).catch(() => {});
     return () => { alive = false; };
   }, []);
-  if (!alerts.length) return null;
+  const { alerts, noticed } = data;
+  // Room for both: the most urgent alerts, then what she's noticed.
+  const shownNoticed = noticed.slice(0, alerts.length ? 2 : 4);
+  const shown = [...alerts.slice(0, 4 - shownNoticed.length), ...shownNoticed];
+  const more = alerts.length + noticed.length - shown.length;
+  if (!shown.length) return null;
   return (
     <div style={{ maxWidth: 420, margin: "0 auto 14px", border: "1px solid var(--border)", borderRadius: 10,
                   background: "var(--card)", overflow: "hidden" }}>
@@ -95,25 +101,107 @@ function Heads({ onAsk }) {
                     alignItems: "center", gap: 6, borderBottom: "1px solid var(--subtle2)" }}>
         <Icon name="bell" size={13} /> Worth a look
       </div>
-      {alerts.slice(0, 4).map((a, i) => (
-        <button key={i} onClick={() => onAsk(`Tell me more about this: ${a.title}`)}
+      {shown.map((a, i) => (
+        <button key={i} onClick={() => onAsk(a.severity === "good" ? `Tell me more about this good news: ${a.title}`
+                                                                   : `Tell me more about this: ${a.title}`)}
           style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", background: "transparent",
                    border: "none", borderTop: i ? "1px solid var(--subtle2)" : "none", cursor: "pointer",
                    fontFamily: "inherit", color: "var(--text)" }}>
           <div style={{ fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 7, height: 7, borderRadius: 4, background: ALERT_COLORS[a.severity] || "#64748b", flexShrink: 0 }} />
+            {a.severity === "good"
+              ? <Icon name="sparkles" size={12} color={ALERT_COLORS.good} style={{ flexShrink: 0 }} />
+              : <span style={{ width: 7, height: 7, borderRadius: 4, background: ALERT_COLORS[a.severity] || "#64748b", flexShrink: 0 }} />}
             {a.title}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2, marginLeft: 13, display: "-webkit-box",
                         WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{a.detail}</div>
         </button>
       ))}
-      {alerts.length > 4 && (
-        <button onClick={() => onAsk("What needs my attention?")}
+      {more > 0 && (
+        <button onClick={() => onAsk("What needs my attention, and what have you noticed?")}
           style={{ width: "100%", padding: "7px 12px", fontSize: 12, color: "var(--accent-text)", background: "transparent",
                    border: "none", borderTop: "1px solid var(--subtle2)", cursor: "pointer", fontFamily: "inherit" }}>
-          {alerts.length - 4} more — ask Aurora
+          {more} more — ask Aurora
         </button>
+      )}
+    </div>
+  );
+}
+
+const KIND_ORDER = ["goal", "matters", "decision", "worry", "preference", "fact"];
+const KIND_HEADS = { goal: "Goals", matters: "What matters to you", decision: "Decisions you've made",
+                     worry: "Worries", preference: "How you like things", fact: "Facts" };
+
+// "What Aurora knows": the notes she keeps about you, from your own words. Remove any.
+function KnowsPanel({ onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [confirmAll, setConfirmAll] = useState(false);
+  useEffect(() => {
+    assistantAPI.memories().then(setData).catch(() => setError("Couldn't load your notes. Try again in a moment."));
+  }, []);
+  const run = async fn => {
+    setError("");
+    try { setData(await fn()); } catch { setError("That didn't work. Try again in a moment."); }
+  };
+  const notes = data?.notes || [];
+  const groups = KIND_ORDER.map(k => [k, notes.filter(n => n.kind === k)]).filter(([, list]) => list.length);
+  return (
+    <div role="dialog" aria-label="What Aurora knows about you"
+      style={{ position: "absolute", inset: 0, zIndex: 5, background: "var(--bg)", borderRadius: 12,
+               border: "1px solid var(--border)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px",
+                    borderBottom: "1px solid var(--border)", background: "var(--card)" }}>
+        <Icon name="user" size={15} color="var(--accent-text)" />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>What Aurora knows about you</div>
+          <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
+            Saved only from what you've told her{data ? ` · ${notes.length} of ${data.max}` : ""}
+          </div>
+        </div>
+        <button onClick={onClose} aria-label="Close" style={syncBtnStyle}><Icon name="x" size={14} /></button>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "10px 14px" }}>
+        {error && <div style={{ color: "#e11d48", fontSize: 13, marginBottom: 8 }}>{error}</div>}
+        {!data && !error && <div style={{ color: "var(--muted)", fontSize: 13, padding: 20, textAlign: "center" }}>Loading…</div>}
+        {data && !notes.length && (
+          <div style={{ color: "var(--muted)", fontSize: 13, padding: "20px 6px", lineHeight: 1.6, textAlign: "center" }}>
+            Nothing yet. Tell Aurora about your goals, what matters to you or decisions you've made, and she'll keep them in mind.
+          </div>
+        )}
+        {groups.map(([kind, list]) => (
+          <div key={kind} style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase",
+                          letterSpacing: "0.5px", margin: "4px 2px 6px" }}>{KIND_HEADS[kind]}</div>
+            {list.map(n => (
+              <div key={n.id} style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "8px 10px",
+                                       background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8,
+                                       marginBottom: 6 }}>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: "var(--text)", lineHeight: 1.45,
+                              overflowWrap: "anywhere" }}>{n.text}</div>
+                <button onClick={() => run(() => assistantAPI.forgetMemory(n.id))} aria-label={`Forget: ${n.text}`}
+                  style={{ ...syncBtnStyle, padding: "4px 6px", flexShrink: 0 }}>
+                  <Icon name="trash" size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {notes.length > 0 && (
+        <div style={{ padding: "10px 14px", borderTop: "1px solid var(--border)", background: "var(--card)",
+                      display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {confirmAll ? (
+            <>
+              <span style={{ fontSize: 12.5, color: "var(--text)", flex: 1, minWidth: 160 }}>Forget all {notes.length} notes? This can't be undone.</span>
+              <button onClick={() => setConfirmAll(false)} style={syncBtnStyle}>Cancel</button>
+              <button onClick={() => { setConfirmAll(false); run(assistantAPI.forgetAllMemories); }}
+                style={{ ...syncBtnStyle, color: "#e11d48", borderColor: "#e11d48" }}>Forget all</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirmAll(true)} style={{ ...syncBtnStyle, color: "var(--muted)" }}>Forget everything</button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -385,6 +473,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
   } = useAssistant();
   const [input, setInput] = useState("");
   const [showQuick, setShowQuick] = useState(false);
+  const [showKnows, setShowKnows] = useState(false);
   const [waited, setWaited] = useState(0);
   const listRef = useRef(null);
   const quick = useQuickQuestions();
@@ -426,7 +515,9 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
       flexDirection: "column",
       height:        "100%",
       boxSizing:     "border-box",
+      position:      "relative",
     }}>
+      {showKnows && <KnowsPanel onClose={() => setShowKnows(false)} />}
       {/* ── Header ── */}
       <div style={{
         display:        "flex",
@@ -441,7 +532,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
             Aurora
           </h2>
           <p className="aurora-sub" style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            Ask about your money, or log an expense.
+            Your personal assistant: money, plans and decisions.
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
@@ -452,6 +543,10 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
             enableSync={enableSync}
             disableSync={disableSync}
           />
+          <button onClick={() => setShowKnows(true)} style={syncBtnStyle} title="What Aurora knows about you"
+            aria-label="What Aurora knows about you">
+            <Icon name="user" size={14} />
+          </button>
           {messages.length > 0 && (
             <button onClick={resetConversation} style={syncBtnStyle}>
               New chat
@@ -492,7 +587,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
           <div style={{ padding: "24px 8px" }}>
             <Heads onAsk={handleSend} />
             <div style={{ color: "var(--muted)", fontSize: 14, marginBottom: 14, textAlign: "center" }}>
-              <Icon name="wave" size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />Hi! I'm Aurora, your money assistant. Tap a question or type your own:
+              <Icon name="wave" size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />Hi! I'm Aurora. Ask me anything about your money, or think a decision through with me:
             </div>
             <div style={{ maxWidth: 420, margin: "0 auto" }}>
               <QuickList yours={quick.yours} common={quick.common} onAsk={handleSend} onHide={quick.hide} />

@@ -837,6 +837,14 @@ function appRates() {
 export const assistantAPI = {
   // What Aurora would flag right now (price rises, fees, cards near limit...).
   alerts: async () => handleResponse(await authFetch(`${BASE_URL}/assistant/alerts/`, { headers: getHeaders(true) })),
+  // What Aurora knows about you (notes saved from your own words); remove one or all.
+  memories: async () => handleResponse(await authFetch(`${BASE_URL}/assistant/memories/`, { headers: getHeaders(true) })),
+  forgetMemory: async (id) => handleResponse(await authFetch(`${BASE_URL}/assistant/memories/`, {
+    method: "DELETE", headers: getHeaders(true), body: JSON.stringify({ id }),
+  })),
+  forgetAllMemories: async () => handleResponse(await authFetch(`${BASE_URL}/assistant/memories/`, {
+    method: "DELETE", headers: getHeaders(true), body: JSON.stringify({ all: true }),
+  })),
   // Your often-asked questions (learned) and the common ones; hide one of yours.
   quickQuestions: async () => handleResponse(await authFetch(`${BASE_URL}/assistant/quick-questions/`, { headers: getHeaders(true) })),
   hideQuickQuestion: async (text) => handleResponse(await authFetch(`${BASE_URL}/assistant/quick-questions/`, {
