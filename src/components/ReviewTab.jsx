@@ -27,8 +27,9 @@ function Section({ icon, title, sub, count, children }) {
   );
 }
 
-function CategoryPick({ categories, onPick, busy, label = "Set category" }) {
-  const [value, setValue] = useState("");
+function CategoryPick({ categories, onPick, busy, label = "Set category", initial = "" }) {
+  const [value, setValue] = useState(initial || "");
+  useEffect(() => { setValue(initial || ""); }, [initial]);
   return (
     <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
       <select value={value} onChange={e => setValue(e.target.value)} disabled={busy} aria-label="Category"
@@ -76,9 +77,14 @@ export default function ReviewTab({ fmt, onChanged }) {
   if (!data) return <div style={{ color: "var(--muted)", fontSize: 13 }}>Checking every month…</div>;
 
   const sorts = data.to_review;
+  const recheck = data.recheck || [];
+  const acceptable = sorts.filter(g => g.kind === "uncategorized" && g.suggested);
+  const unknown = sorts.filter(g => !g.suggested).length;
+  const acceptAll = () => act("accept-all", { action: "accept_all",
+    items: acceptable.map(g => ({ merchant: g.merchant, ids: g.ids, category: g.suggested })) });
   const shown = showAll ? sorts : sorts.slice(0, 12);
   const sureDups = data.duplicates.filter(d => d.sure);
-  const clear = !data.duplicates.length && !data.not_counted.length && !sorts.length;
+  const clear = !data.duplicates.length && !data.not_counted.length && !sorts.length && !recheck.length;
 
   return (
     <div>
@@ -153,9 +159,59 @@ export default function ReviewTab({ fmt, onChanged }) {
         </Section>
       )}
 
+      {data.ai_suggest && (
+        <Section icon="sparkles" title="Check every category" count={recheck.length}
+          sub="Aurora looks over every merchant you already have a category for and points out the ones that look filed wrong. Nothing changes until you accept.">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: recheck.length ? 10 : 0 }}>
+            <button className="btn-secondary" style={btn} disabled={!!busy} onClick={() => act("recheck", { action: "recheck" })}>
+              <Icon name="sparkles" size={12} /> {busy === "recheck" ? "Aurora is checking… (up to a minute)" : recheck.length ? "Check again" : "Ask Aurora to check"}
+            </button>
+            {recheck.length > 1 && (
+              <button className="btn-primary" style={btn} disabled={!!busy}
+                onClick={() => window.confirm(`Move all ${recheck.length} to Aurora's suggested category? Future statements follow the same.`) && act("recheck-all", { action: "recheck_accept_all" })}>
+                Accept all ({recheck.length})
+              </button>
+            )}
+          </div>
+          {recheck.map(r => (
+            <div key={r.merchant} style={{ borderTop: "1px solid var(--border2)", padding: "9px 0", fontSize: 13,
+                                           display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <div style={{ minWidth: 0 }}>
+                <b style={{ color: "var(--text)" }}>{r.merchant}</b>{" "}
+                <span style={{ color: "var(--muted)" }}>{fmt(r.total)} · {r.count} time{r.count === 1 ? "" : "s"}</span>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                  Now <b>{r.current}</b> → suggested <b style={{ color: "var(--accent-text)" }}>{r.suggested}</b>
+                </div>
+              </div>
+              <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                <CategoryPick categories={categories} busy={!!busy} label="Move" initial={r.suggested}
+                  onPick={c => act(`re:${r.merchant}`, { action: "recheck_accept", merchant: r.merchant, category: c })} />
+                <button className="btn-ghost" style={btn} disabled={!!busy}
+                  onClick={() => act(`re:${r.merchant}`, { action: "recheck_keep", merchant: r.merchant })}>Keep {r.current}</button>
+              </span>
+            </div>
+          ))}
+        </Section>
+      )}
+
       {sorts.length > 0 && (
         <Section icon="list-checks" title="Needs a decision" count={sorts.length}
           sub="Grouped by merchant across every month. A category you pick here applies to all of them and to future statements.">
+          {(acceptable.length > 0 || (data.ai_suggest && unknown > 0)) && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+              {acceptable.length > 0 && (
+                <button className="btn-primary" style={btn} disabled={!!busy}
+                  onClick={() => window.confirm(`Set ${acceptable.length} merchant${acceptable.length === 1 ? "" : "s"} saved as Other to the suggested category? Future statements follow the same.`) && acceptAll()}>
+                  {busy === "accept-all" ? "Sorting…" : `Accept all suggestions (${acceptable.length})`}
+                </button>
+              )}
+              {data.ai_suggest && unknown > 0 && (
+                <button className="btn-secondary" style={btn} disabled={!!busy} onClick={() => act("suggest", { action: "suggest" })}>
+                  <Icon name="sparkles" size={12} /> {busy === "suggest" ? "Aurora is looking…" : `Suggest the other ${unknown} with Aurora`}
+                </button>
+              )}
+            </div>
+          )}
           {shown.map(g => {
             const id = `${g.kind}:${g.merchant}`;
             const remember = !g.generic;
@@ -171,14 +227,22 @@ export default function ReviewTab({ fmt, onChanged }) {
                       {g.kind === "uncategorized" ? "Saved as Other" : "Money out of the bank, not saved as spending"} · {g.accounts.join(", ")}
                       {g.generic && " · bank wording, so only these rows change"}
                     </div>
+                    {g.suggested && (
+                      <div style={{ fontSize: 12, marginTop: 3, color: "var(--accent-text)", display: "flex", gap: 4, alignItems: "center" }}>
+                        <Icon name="sparkles" size={12} /> Suggested: <b>{g.suggested}</b>
+                        <span style={{ color: "var(--muted)" }}>
+                          {g.suggested_by === "history" ? "· how you've filed it before" : g.suggested_by === "ai" ? "· Aurora's guess" : "· from its name"}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
                     {g.kind === "uncategorized" ? (
-                      <CategoryPick categories={categories} busy={!!busy}
+                      <CategoryPick categories={categories} busy={!!busy} initial={g.suggested}
                         onPick={c => act(id, { action: "categorize", ids: g.ids, category: c, merchant: g.merchant, remember })} />
                     ) : (
                       <>
-                        <CategoryPick categories={categories} busy={!!busy} label="Count as spending"
+                        <CategoryPick categories={categories} busy={!!busy} label="Count as spending" initial={g.suggested}
                           onPick={c => act(id, { action: "count", ids: g.ids, category: c, merchant: g.merchant, remember })} />
                         <button className="btn-secondary" style={btn} disabled={!!busy}
                           onClick={() => act(id, { action: "not_spending", ids: g.ids, merchant: g.merchant, remember })}>My own money</button>

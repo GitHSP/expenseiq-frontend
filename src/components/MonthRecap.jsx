@@ -49,6 +49,11 @@ export default function MonthRecap({ fmt }) {
 
   return (
     <div style={{ marginBottom: 28 }}>
+      <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text)", marginTop: 8 }}>Month recap</div>
+      <div style={{ fontSize: 13, color: "var(--muted)", margin: "2px 0 10px", lineHeight: 1.5 }}>
+        A finished month from your statements: what came in, what went out, and what was planned against what was paid.
+        It starts on the latest month your statements fully cover; use the arrows for others.
+      </div>
       <div className="month-picker" role="group" aria-label="Month" style={{ marginBottom: 16, display: "inline-flex" }}>
         <button onClick={() => setMonth(m => shift(m || data?.month, -1))} aria-label="Previous month" disabled={!month}><Icon name="chevron-left" size={16} /></button>
         <span>{month ? label(month) : "…"}</span>
