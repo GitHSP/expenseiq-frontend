@@ -7,7 +7,7 @@ import { adminAPI } from "../utils/api";
 // blocked on the server when it's off (it uses the AI credits).
 
 const LABELS = {
-  day: "My day", dashboard: "Dashboard", expenses: "Expenses", analytics: "Analytics", payments: "Planner",
+  day: "My day", dashboard: "Home", expenses: "Expenses", analytics: "Analytics", payments: "Planner",
   accounts: "Accounts", investments: "Invest", forecast: "Forecast", activity: "Activity", citizen: "Citizenship", aurora: "Aurora (AI)", wellness: "8-week plan",
 };
 
@@ -125,7 +125,7 @@ export default function AdminUsers() {
         <div>
           <h1 style={{ margin: 0, fontSize: 24 }}>Users</h1>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-            Choose the pages each person can open. New people get Dashboard, Expenses, Planner and Analytics, with Aurora
+            Choose the pages each person can open. New people get Home, Expenses, Planner and Analytics, with Aurora
             off until you allow it. Profile is always there. Changes show the next time they open Glacier.
             Under each person, tick the emails they get. Account emails (password reset, sign-in codes) always go.
           </div>

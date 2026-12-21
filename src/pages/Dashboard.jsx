@@ -10,6 +10,7 @@ import TodayCard           from "../components/TodayCard";
 import AvailableBalance    from "../components/AvailableBalance";
 import CreditScoreCard     from "../components/CreditScoreCard";
 import BeforePayday        from "../components/BeforePayday";
+import TodayMoney          from "../components/TodayMoney";
 import Icon, { CategoryIcon } from "../components/Icon";
 import { CATEGORIES, MONTHS } from "../constants/categories";
 import { INCOME_CATEGORIES }  from "../hooks/useIncome";
@@ -251,7 +252,7 @@ export default function Dashboard({
       {/* ── Page header ── */}
       <div style={{ marginBottom:28, display:"flex", justifyContent:"space-between", alignItems:"flex-end", gap:12, flexWrap:"wrap" }}>
         <div>
-          <div className="page-title">Dashboard</div>
+          <div className="page-title">Home</div>
           <div className="page-sub">{isCurrent ? "This month" : "Viewing a past month"}</div>
         </div>
         <div className="month-picker" role="group" aria-label="Month">
@@ -265,6 +266,11 @@ export default function Dashboard({
           )}
         </div>
       </div>
+
+      {/* ── Right now first: safe to spend, a below-zero warning, full cards, then what's due ── */}
+      {isCurrent && <TodayMoney fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
+      {isCurrent && <BeforePayday fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
+      {isCurrent && <ComingUp fmt={fmt} refreshKey={refreshKey} onOpenAccounts={onOpenRules} onOpenPlanner={onOpenPlanner} />}
 
       {/* ── The answer: what's left this month, as one big number ── */}
       <div style={{ marginBottom:6 }}>
@@ -353,8 +359,6 @@ export default function Dashboard({
       </div>
 
       {isCurrent && onOpenDay && <TodayCard refreshKey={refreshKey} onOpen={onOpenDay} />}
-      {isCurrent && <ComingUp fmt={fmt} refreshKey={refreshKey} onOpenAccounts={onOpenRules} onOpenPlanner={onOpenPlanner} />}
-      {isCurrent && <BeforePayday fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
       {isCurrent && <CreditScoreCard refreshKey={refreshKey} />}
 
       {/* ── Shared bills: rent and bills paid in full, roommates paying back ── */}

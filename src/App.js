@@ -87,8 +87,8 @@ export default function App() {
   // ── Navigation ────────────────────────────
   // Remembered for this tab, so reloading stays on the same page.
   const [view, setView] = useState(() => {
-    try { return sessionStorage.getItem("expenseiq_view") || "day"; }
-    catch { return "day"; }
+    try { return sessionStorage.getItem("expenseiq_view") || "dashboard"; }
+    catch { return "dashboard"; }
   });
   useEffect(() => {
     try { sessionStorage.setItem("expenseiq_view", view); } catch {}
@@ -353,7 +353,7 @@ useEffect(() => {
 // ─────────────────────────────────────────────
 async function handleLogout() {
   await logout();
-  setView("day");
+  setView("dashboard");
   setAuthView("landing");
   showToast("Logged out!");
 }

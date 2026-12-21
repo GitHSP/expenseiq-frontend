@@ -268,7 +268,7 @@ export default function Upcoming({ formatAmount, debts = [], toggleChecklistItem
         {onOpen && <button className="btn-secondary" style={{ flex: 1, fontSize: 13 }} onClick={() => onOpen("payments")}>
           Planner checklist <Icon name="arrow-right" size={14} /></button>}
         {onOpen && <button className="btn-secondary" style={{ flex: 1, fontSize: 13 }} onClick={() => onOpen("dashboard")}>
-          Dashboard <Icon name="arrow-right" size={14} /></button>}
+          Home <Icon name="arrow-right" size={14} /></button>}
       </div>
 
       {confirm && (

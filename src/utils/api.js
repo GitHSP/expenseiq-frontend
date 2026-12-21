@@ -640,6 +640,8 @@ export const financialPlannerAPI = {
   })),
   // Upcoming: every payment and paycheque to the end of the month, with the balance after each.
   getUpcoming: async () => handleResponse(await authFetch(`${FP_URL}/upcoming/`, { headers: getHeaders(true) })),
+  // Home's Today block: safe to spend, next payday, below zero, how full each card is.
+  getTodayMoney: async () => handleResponse(await authFetch(`${FP_URL}/today-money/`, { headers: getHeaders(true) })),
   // Planner payments ticked this month that no chequing statement shows yet.
   getNotOnStatement: async () => handleResponse(await authFetch(`${FP_URL}/not-on-statement/`, { headers: getHeaders(true) })),
   // "Did I pay extra?": this month per card, and extra payments outside the plan.

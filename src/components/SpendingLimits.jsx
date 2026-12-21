@@ -47,7 +47,7 @@ export default function SpendingLimits({ fmt, currency = "CAD", getRate = c => (
   return (
     <>
       <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12, lineHeight: 1.5 }}>
-        Set a monthly limit for a category. You'll see it fill up here, and on the Dashboard once it's 80% used.
+        Set a monthly limit for a category. You'll see it fill up here, and on Home once it's 80% used.
       </div>
 
       <form onSubmit={add} className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>

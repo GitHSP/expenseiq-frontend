@@ -215,7 +215,8 @@ const unescape = s => s.replace(/\\([*_#|`[\]()>~-])/g, "$1");
 
 // !!text!! marks what matters most (due today, over a limit, a warning): red and bold.
 function Inline({ text }) {
-  return String(text).split(/(!!(?:[^!]|![^!])+!!)/g).map((part, i) =>
+  // **!!x!!** (bold around a red part) would leave stray stars: the red part is already bold.
+  return String(text).replace(/\*\*(!!(?:[^!]|![^!])+!!)\*\*/g, "$1").split(/(!!(?:[^!]|![^!])+!!)/g).map((part, i) =>
     part.startsWith("!!") && part.endsWith("!!") && part.length > 4
       ? <strong key={i} className="aurora-important"><Bold text={part.slice(2, -2).replace(/\*\*/g, "")} /></strong>
       : <Bold key={i} text={part} />);
