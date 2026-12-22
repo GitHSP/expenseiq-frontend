@@ -42,7 +42,7 @@ function ChartTooltip({ active, payload, label, pct, colorOf }) {
   );
 }
 
-export default function AuroraChart({ chart }) {
+export default function AuroraChart({ chart, bare = false }) {
   const [table, setTable] = useState(false);
   const gid = useId().replace(/:/g, "");
   if (!chart?.data?.length) return null;
@@ -134,7 +134,7 @@ export default function AuroraChart({ chart }) {
 
   return (
     <figure className="aurora-chart" aria-label={chart.title}
-      style={{ margin: "12px 0 4px", padding: 14, border: "1px solid var(--border)", borderRadius: 14,
+      style={bare ? { margin: 0, minWidth: 0 } : { margin: "12px 0 4px", padding: 14, border: "1px solid var(--border)", borderRadius: 14,
                background: "var(--card)", boxShadow: "0 1px 3px var(--shadow)", minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
         <figcaption style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", letterSpacing: 0.2 }}>{chart.title}</figcaption>
