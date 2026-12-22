@@ -400,7 +400,7 @@ export default function FinancialPlanner({
               </div>
               <div style={{ fontSize:12, color:"var(--muted)", marginTop:2, lineHeight:1.4 }}>
                 {cardStrategy === "double"
-                  ? `Every card pays twice its bank minimum; what's left over goes to ${planInfo?.leftover_debt?.name || "the debt you pick"}. Other debts and EMIs keep their own payments.`
+                  ? `Every card pays twice its bank minimum. What your card plan${planInfo?.this_month_target != null ? ` (${planInfo.this_month_target}% this month)` : ""} would have paid the cards beyond that goes to ${planInfo?.leftover_debt?.name || "the debt you pick"}. Other debts and EMIs keep their own payments.`
                   : cardStrategy === "usage"
                   ? `Each card pays enough to keep all cards under ${planInfo?.this_month_target != null ? `${planInfo.this_month_target}%` : "this month's target"} of their limits; the rest goes to the highest interest.`
                   : "Every debt gets its minimum; cards over 90% come just under it; everything left over goes to the highest-interest debt."}
@@ -524,7 +524,7 @@ export default function FinancialPlanner({
                 : cardStrategy === "usage"
                   ? "Cards: paid down to this month's usage target (see Limits). Other debts: highest interest first. Tap \"Pay first\" on up to 3 urgent debts."
                   : cardStrategy === "double"
-                  ? "Cards: twice their bank minimum. What's left over goes to the debt picked in Your plan; EMIs keep their own payments."
+                  ? "Cards: twice their bank minimum. The rest of the card plan's budget goes to the debt picked above; EMIs keep their own payments."
                   : "Highest interest first (saves the most). Tap \"Pay first\" on up to 3 urgent debts."}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
