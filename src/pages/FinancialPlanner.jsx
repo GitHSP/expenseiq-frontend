@@ -119,7 +119,18 @@ export default function FinancialPlanner({
   const whole = v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "");
   // How the Planner pays the cards (usage targets or highest rate first), for the wording below.
   const [cardStrategy, setCardStrategy] = useState(null);
-  useEffect(() => { financialPlannerAPI.getUsagePlan().then(d => setCardStrategy(d.strategy || "avalanche")).catch(() => {}); }, [debts]);
+  const [planInfo, setPlanInfo] = useState(null);          // the plan being followed: target this month, leftover debt
+  const takePlan = d => { setCardStrategy(d.strategy || "avalanche"); setPlanInfo(d); };
+  useEffect(() => { financialPlannerAPI.getUsagePlan().then(takePlan).catch(() => {}); }, [debts]);
+  const [planBusy, setPlanBusy] = useState(false);
+  async function switchPlan(strategy, leftoverId) {
+    setPlanBusy(true);
+    try {
+      takePlan(await financialPlannerAPI.saveCardPlan({ strategy, ...(leftoverId ? { leftover_debt: leftoverId } : {}) }));
+      onPlannerChanged();
+    } catch (e) { showMsg(e.message || "Couldn't change the plan."); }
+    finally { setPlanBusy(false); }
+  }
   // What the cards owe now (the same balances as the cards below and Aurora); the chart is by statement.
   const cardsNow = debts.filter(d => d.is_active && d.debt_type === "credit_card")
                         .reduce((t, d) => t + (parseFloat(d.current_balance) || 0), 0);
@@ -378,7 +389,41 @@ export default function FinancialPlanner({
       {/* ── Page header ── */}
       <div style={{ marginBottom:24 }}>
         <div className="page-title">Financial Planner</div>
-        <div className="page-sub">{cardStrategy === "usage" ? "Card usage plan" : "Avalanche debt payoff"} · Monthly checklist · Emergency fund</div>
+        <div className="page-sub">{cardStrategy === "usage" ? "Card usage plan" : cardStrategy === "double" ? "Double card minimums" : "Avalanche debt payoff"} · Monthly checklist · Emergency fund</div>
+        {cardStrategy && (
+          <div role="status" style={{ marginTop:12, padding:"10px 12px", borderRadius:12, border:"1px solid var(--accent)",
+                                      background:"var(--accent-bg)", display:"flex", gap:10, alignItems:"center", flexWrap:"wrap" }}>
+            <div style={{ flex:"1 1 240px", minWidth:0 }}>
+              <div style={{ fontSize:11, fontWeight:700, letterSpacing:0.5, textTransform:"uppercase", color:"var(--accent-text)" }}>Plan you're following</div>
+              <div style={{ fontSize:14, fontWeight:700, color:"var(--text)", marginTop:2 }}>
+                {cardStrategy === "double" ? "Double card minimums" : cardStrategy === "usage" ? "Card usage plan" : "Avalanche (highest interest first)"}
+              </div>
+              <div style={{ fontSize:12, color:"var(--muted)", marginTop:2, lineHeight:1.4 }}>
+                {cardStrategy === "double"
+                  ? `Every card pays twice its bank minimum; what's left over goes to ${planInfo?.leftover_debt?.name || "the debt you pick"}. Other debts and EMIs keep their own payments.`
+                  : cardStrategy === "usage"
+                  ? `Each card pays enough to keep all cards under ${planInfo?.this_month_target != null ? `${planInfo.this_month_target}%` : "this month's target"} of their limits; the rest goes to the highest interest.`
+                  : "Every debt gets its minimum; cards over 90% come just under it; everything left over goes to the highest-interest debt."}
+                {" "}This month's payments below follow it.
+              </div>
+            </div>
+            <select value={cardStrategy} disabled={planBusy} aria-label="Plan the Planner follows"
+              onChange={e => switchPlan(e.target.value)}
+              style={{ padding:"7px 9px", borderRadius:8, border:"1px solid var(--border)", background:"var(--card)", color:"var(--text)", fontSize:13 }}>
+              <option value="avalanche">Avalanche</option>
+              <option value="usage">Card usage plan</option>
+              <option value="double">Double card minimums</option>
+            </select>
+            {cardStrategy === "double" && (planInfo?.leftover_choices || []).length > 0 && (
+              <select value={planInfo?.leftover_debt?.id || ""} disabled={planBusy} aria-label="Debt that gets what's left over"
+                onChange={e => switchPlan("double", Number(e.target.value))}
+                style={{ padding:"7px 9px", borderRadius:8, border:"1px solid var(--border)", background:"var(--card)", color:"var(--text)", fontSize:13 }}>
+                {!planInfo?.leftover_debt && <option value="">Leftover to…</option>}
+                {planInfo.leftover_choices.map(d => <option key={d.id} value={d.id}>Leftover → {d.name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Auto rollover notification ── */}
@@ -478,6 +523,8 @@ export default function FinancialPlanner({
                       onClick={() => setDebtOrder(null).catch(e => showMsg(e.message))}>Clear urgent</button>}</>
                 : cardStrategy === "usage"
                   ? "Cards: paid down to this month's usage target (see Limits). Other debts: highest interest first. Tap \"Pay first\" on up to 3 urgent debts."
+                  : cardStrategy === "double"
+                  ? "Cards: twice their bank minimum. What's left over goes to the debt picked in Your plan; EMIs keep their own payments."
                   : "Highest interest first (saves the most). Tap \"Pay first\" on up to 3 urgent debts."}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>

@@ -61,7 +61,8 @@ export default function DebtPlan({ plan: p }) {
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--muted)" }}>Debt plan</div>
           <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text)", marginTop: 2 }}>{p.first.join(" → ")} first, from {p.starts}</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 1 }}>
-            Minimums on everything · {p.extra ? `${money(p.extra, true)}/mo extra` : "no spare money yet"} · freed-up payments roll in
+            Minimums on everything · {p.extra ? `${money(p.extra, true)}/mo extra` : "no spare money yet"}
+            {(p.steps || []).map(x => ` → ${money(x.extra, true)} from ${x.from}`).join("")} · freed-up payments roll in
           </div>
         </div>
         <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", color: status.color, padding: "4px 10px", borderRadius: 999,
@@ -72,9 +73,10 @@ export default function DebtPlan({ plan: p }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8, marginTop: 12 }}>
         <Tile label={`${t.name} paid off`} value={short(t.paid_off_plan)} sub={`Minimums only: ${short(t.paid_off_minimums_only)}`}
               tone={sooner > 0 ? GOOD : undefined} />
-        <Tile label="Interest saved" value={p.interest_saved ? money(p.interest_saved) : "$0"}
+        <Tile label="Interest saved" value={p.interest_saved > 0 ? `${p.interest_saved_at_least ? "At least " : ""}${money(p.interest_saved)}` : "—"}
               sub={`Total interest ${money(p.interest_plan)}`} />
-        <Tile label="Debt-free" value={short(p.debt_free_plan)} sub={`Minimums only: ${short(p.debt_free_minimums_only)}`} />
+        <Tile label="Debt-free" value={short(p.debt_free_plan)}
+              sub={p.debt_free_minimums_only ? `Minimums only: ${short(p.debt_free_minimums_only)}` : "Minimums only: never (some cards)"} />
         <Tile label="Monthly to debts" value={money(p.minimums_per_month + n(p.extra), true)}
               sub={p.extra ? `${money(p.minimums_per_month, true)} minimums + ${money(p.extra, true)}` : "Minimums only"} />
       </div>
@@ -144,13 +146,13 @@ export default function DebtPlan({ plan: p }) {
           </tr></thead>
           <tbody>
             {p.sensitivity.map(s => (
-              <tr key={s.extra} style={s.chosen ? { background: "color-mix(in srgb, var(--text) 5%, transparent)" } : undefined}>
+              <tr key={`${s.extra}-${s.steps ? "s" : ""}`} style={s.chosen ? { background: "color-mix(in srgb, var(--text) 5%, transparent)" } : undefined}>
                 <td style={{ ...td, textAlign: "left", paddingLeft: 0, fontWeight: s.chosen ? 700 : 500 }}>
-                  +{money(s.extra)}{s.chosen && <span style={{ fontSize: 10, color: "var(--muted)" }}> · your plan</span>}
+                  +{money(s.extra)}{s.steps ? " stepping up" : ""}{s.chosen && <span style={{ fontSize: 10, color: "var(--muted)" }}> · your plan</span>}
                 </td>
                 <td style={td}>{short(s.paid_off)}</td>
                 <td style={td}>{s.months_sooner ? `${s.months_sooner} mo` : "—"}</td>
-                <td style={td}>{s.interest_saved ? money(s.interest_saved) : "—"}</td>
+                <td style={td}>{s.interest_saved > 0 ? `${p.interest_saved_at_least ? "≥ " : ""}${money(s.interest_saved)}` : "—"}</td>
               </tr>
             ))}
           </tbody>

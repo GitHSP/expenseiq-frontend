@@ -25,7 +25,7 @@ export default function ExtraPaid({ fmt, toCAD = v => v, refreshKey, onChanged =
     financialPlannerAPI.getExtraPaid().then(d => { if (live) setData(d); }).catch(() => {});
     return () => { live = false; };
   }, [refreshKey]);
-  if (!data || !data.debts.length) return null;
+  if (!data || (!data.debts.length && !(data.statements || []).length)) return null;
 
   async function save(debtId) {
     const cad = toCAD(amount);
@@ -63,6 +63,31 @@ export default function ExtraPaid({ fmt, toCAD = v => v, refreshKey, onChanged =
         </span>
         <span style={{ fontSize: 12, color: "var(--muted2)" }}>{open ? "Hide" : "By card"}</span>
       </button>
+
+      {/* New card statements against what the Planner expected */}
+      {(data.statements || []).map(c => {
+        const color = c.lower ? "#059669" : "#d97706";
+        return (
+          <div key={c.id} role="note" style={{ marginTop: 10, padding: "8px 10px", borderRadius: 10, fontSize: 12.5, lineHeight: 1.45,
+                                               background: `color-mix(in srgb, ${color} 9%, transparent)`,
+                                               border: `1px solid color-mix(in srgb, ${color} 30%, transparent)` }}>
+            <div style={{ fontWeight: 700, color }}>
+              {c.lower ? "↓ " : "↑ "}{c.name}: {fmt(Math.abs(Number(c.difference)))} {c.lower ? "lower" : "higher"} than the Planner expected
+            </div>
+            <div style={{ color: "var(--text)", marginTop: 2 }}>
+              Statement to {c.period_end}: Planner expected {fmt(Number(c.expected))}, the statement gives {fmt(Number(c.actual))}.
+              {" "}Paid on it {fmt(Number(c.paid))} (planned {fmt(Number(c.planned))})
+              {Number(c.extra_paid) > 0 && <b style={{ color: "#059669" }}> · {fmt(Number(c.extra_paid))} extra</b>}
+              {Number(c.spent) > 0 && <> · spending and interest {fmt(Number(c.spent))}</>}.
+            </div>
+            {Number(c.new_extra) > 0 && (
+              <div style={{ color: "var(--muted2)", marginTop: 2 }}>
+                {fmt(Number(c.new_extra))} of that extra wasn't noted before, so it's added to this year's extra.
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       {open && (
         <div style={{ marginTop: 10 }}>

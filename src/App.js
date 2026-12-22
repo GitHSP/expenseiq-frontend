@@ -607,7 +607,8 @@ async function handleLogout() {
               (statements_saved ? ` · ${statements_saved} statement${statements_saved === 1 ? "" : "s"} saved to Accounts` : "") +
               (resync?.statements ? ` · ${resync.statements} re-read (${resync.rows_added} rows added, ${resync.rows_removed} removed` +
                 (resync.entries_removed ? `, ${resync.entries_removed} wrong entr${resync.entries_removed === 1 ? "y" : "ies"} deleted` : "") + ")" : "") +
-              (debts_updated?.length ? ` · new statement for ${debts_updated.map(d => d.debt).join(", ")}: compare it in Planner → Debts` : "")
+              (debts_updated?.length ? ` · new statement for ${debts_updated.map(d => d.debt).join(", ")}: compare it in Planner → Debts` : "") +
+              (debts_updated || []).filter(d => d.check).map(d => ` · ${d.check.text.split(". ")[0]}`).join("")
             );
           }}
         />

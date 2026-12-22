@@ -46,6 +46,7 @@ const EXTRA = "#059669";
 const STRATEGIES = [
   ["avalanche", "Avalanche", "Extra goes to the highest interest first. Debt-free soonest, least interest."],
   ["usage", "Card usage", "Every card comes down step by step each month. Better for your credit score."],
+  ["double", "Double minimums", "Every card pays twice its bank minimum; what's left over goes to one loan you pick."],
 ];
 const addMonthsIso = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 
@@ -66,11 +67,13 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   // How the Planner pays the cards (on the account, not this device).
   const [strategy, setStrategy] = useState(null);
   const [strategyErr, setStrategyErr] = useState("");
-  useEffect(() => { financialPlannerAPI.getUsagePlan().then(d => setStrategy(d.strategy || "avalanche")).catch(() => {}); }, []);
-  async function chooseStrategy(mode) {
-    if (mode === strategy) return;
+  const [leftover, setLeftover] = useState({ debt: null, choices: [] });   // double minimums: where the rest goes
+  const takeStrategy = d => { setStrategy(d.strategy || "avalanche"); setLeftover({ debt: d.leftover_debt, choices: d.leftover_choices || [] }); };
+  useEffect(() => { financialPlannerAPI.getUsagePlan().then(takeStrategy).catch(() => {}); }, []);
+  async function chooseStrategy(mode, leftoverId) {
+    if (mode === strategy && leftoverId === undefined) return;
     setStrategyErr("");
-    try { const d = await financialPlannerAPI.saveCardPlan({ strategy: mode }); setStrategy(d.strategy); }
+    try { takeStrategy(await financialPlannerAPI.saveCardPlan({ strategy: mode, ...(leftoverId ? { leftover_debt: leftoverId } : {}) })); }
     catch (e) { setStrategyErr(e.message || "Couldn't change it."); }
   }
   const [payDownCad, setPayDownCad] = useState(() => load("glacier_plan_paydown") || "");
@@ -175,6 +178,18 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                 </button>
               ))}
             </div>
+            {strategy === "double" && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, marginTop: 10 }}>
+                What's left over goes to
+                <select value={leftover.debt?.id || ""} onChange={e => chooseStrategy("double", Number(e.target.value))}
+                  aria-label="Debt that gets what's left over"
+                  style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--card)", color: "var(--text)", fontSize: 13 }}>
+                  {!leftover.debt && <option value="">Pick a debt</option>}
+                  {leftover.choices.map(d => <option key={d.id} value={d.id}>{d.name} ({Number(d.rate)}%)</option>)}
+                </select>
+                <span style={{ fontSize: 12, color: "var(--muted2)" }}>Other debts keep their own payments.</span>
+              </label>
+            )}
             <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 8 }}>
               The Planner's Payments follow this.
               {strategyErr && <span style={{ color: "#dc2626" }}> {strategyErr}</span>}

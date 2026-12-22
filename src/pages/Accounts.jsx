@@ -217,6 +217,12 @@ function AccountCard({ account, accounts, months, fmt, onOpen, onChanged, onEntr
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
             {statements.length} statement{statements.length === 1 ? "" : "s"}{span && ` · ${span}`} · {account.transaction_count} transactions
           </div>
+          {account.statement_check && (
+            <div role="note" style={{ fontSize: 12, marginTop: 6, lineHeight: 1.45,
+                                      color: account.statement_check.lower ? "#059669" : "#d97706" }}>
+              {account.statement_check.lower ? "↓ " : "↑ "}{account.statement_check.text}
+            </div>
+          )}
           {error && <div style={{ color: "#e11d48", fontSize: 12, marginTop: 6 }}>{error}</div>}
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
