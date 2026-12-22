@@ -854,10 +854,11 @@ export const assistantAPI = {
   })),
   // forceAi: skip the quick answers (the user said a quick answer missed the point).
   // requestId + signal: so Stop can cancel it here and tell the server to stop too.
-  chat: async (messages, { forceAi = false, requestId, signal } = {}) => {
+  // pro: answer with Aurora Pro (a stronger model that costs more), chosen per message.
+  chat: async (messages, { forceAi = false, pro = false, requestId, signal } = {}) => {
     const res = await authFetch(`${BASE_URL}/assistant/chat/`, {
       method: "POST", headers: getHeaders(true), signal,
-      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}), ...(requestId ? { request_id: requestId } : {}),
+      body: JSON.stringify({ messages, ...(forceAi ? { force_ai: true } : {}), ...(pro ? { pro: true } : {}), ...(requestId ? { request_id: requestId } : {}),
                              ...appRates() }),
     });
     return handleResponse(res);

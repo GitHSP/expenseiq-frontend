@@ -8,7 +8,7 @@ import { adminAPI } from "../utils/api";
 
 const LABELS = {
   day: "My day", dashboard: "Home", expenses: "Expenses", analytics: "Analytics", payments: "Planner",
-  accounts: "Accounts", investments: "Invest", forecast: "Forecast", activity: "Activity", citizen: "Citizenship", aurora: "Aurora (AI)", wellness: "8-week plan",
+  accounts: "Accounts", investments: "Invest", forecast: "Forecast", activity: "Activity", citizen: "Citizenship", aurora: "Aurora (AI) · admin only for now", aurora_pro: "Aurora Pro · admin only for now", wellness: "8-week plan",
 };
 
 const EMAIL_LABELS = {

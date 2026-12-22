@@ -5,6 +5,7 @@ import { assistantAPI } from "../utils/api";
 import AuroraChart from "../components/AuroraChart";
 import VacationPlan from "../components/VacationPlan";
 import DebtPlan from "../components/DebtPlan";
+import AuroraLogo from "../components/AuroraLogo";
 
 // Answered instantly from your own figures (no AI needed): see backend assistant/quick.py.
 // The server sends the same list plus the user's own often-asked questions.
@@ -23,9 +24,10 @@ const SUGGESTIONS = [
 // Quick questions: yours (learned from what you ask often) and the common ones.
 // ⚡ = answered instantly from your data; the rest go to the AI.
 function useQuickQuestions() {
-  const [data, setData] = useState({ yours: [], common: SUGGESTIONS });
+  const [data, setData] = useState({ yours: [], common: SUGGESTIONS, proAllowed: false });
   const load = useCallback(() => {
-    assistantAPI.quickQuestions().then(d => setData({ yours: d.yours || [], common: d.common || SUGGESTIONS })).catch(() => {});
+    assistantAPI.quickQuestions().then(d => setData({ yours: d.yours || [], common: d.common || SUGGESTIONS,
+                                                      proAllowed: !!d.pro_allowed })).catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
   const hide = async text => {
@@ -322,7 +324,30 @@ function ActionChips({ actions }) {
   );
 }
 
-function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
+const PRO = "#7c3aed";
+
+// Questions that deserve Aurora Pro: plans, decisions, trade-offs. Logging and
+// lookups ("coffee 4.50", "what's due this week") stay on the everyday model.
+const BIG_QUESTION = /\b(plan|planning|strategy|roadmap|should i|shall i|can i afford|afford|pay(ing)? off|clear (my|the)|save (up )?for|saving for|invest|retire|what should i (cut|do)|cut back|help me (decide|figure|plan|choose|think)|decide|decision|which (is|would be) better|compare|pros and cons|worth it|optimi[sz]e|restructure|consolidat|refinanc)/i;
+function needsPro(text, quickTexts = []) {
+  const t = (text || "").trim();
+  if (t.length < 20 || /^[^\d]*\d+(\.\d+)?\s*$/.test(t)) return false;            // "coffee 4.50"
+  const norm = s => s.toLowerCase().replace(/[?!.]/g, "").trim();
+  if (quickTexts.some(q => norm(q) === norm(t))) return false;                     // a free quick answer
+  return BIG_QUESTION.test(t);
+}
+
+function ProBadge() {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, letterSpacing: 0.6,
+                   textTransform: "uppercase", color: PRO, border: `1px solid color-mix(in srgb, ${PRO} 45%, transparent)`,
+                   background: `color-mix(in srgb, ${PRO} 10%, transparent)`, borderRadius: 999, padding: "1px 7px" }}>
+      <AuroraLogo size={14} pro title="Aurora Pro" /> Aurora Pro
+    </span>
+  );
+}
+
+function MessageBubble({ message, onRetry, canRetry, onAskAi, onAskPro }) {
   const isUser = message.role === "user";
   return (
     <div style={{
@@ -342,6 +367,9 @@ function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
         whiteSpace:   isUser ? "pre-wrap" : "normal",
         wordBreak:    "break-word",
       }}>
+        {message.pro && (
+          <div style={{ marginBottom: 6 }}><ProBadge /></div>
+        )}
         {message.isError && (
           <Icon name="warning" size={14} color="#d97706" style={{ marginRight: 6, verticalAlign: "-2px" }} />
         )}
@@ -356,6 +384,15 @@ function MessageBubble({ message, onRetry, canRetry, onAskAi }) {
             style={{ display: "block", marginTop: 8, fontSize: 12, fontWeight: 600, color: "var(--accent-text)",
                      background: "none", border: "none", padding: "4px 0", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>
             Not what you asked? Ask Aurora properly
+          </button>
+        )}
+        {!isUser && !message.isError && !message.pro && message.askedText && onAskPro && needsPro(message.askedText) && (
+          <button onClick={() => onAskPro(message.askedText)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 10, fontSize: 12, fontWeight: 700,
+                     color: PRO, background: `color-mix(in srgb, ${PRO} 8%, transparent)`,
+                     border: `1px solid color-mix(in srgb, ${PRO} 30%, transparent)`, borderRadius: 8, padding: "5px 10px",
+                     cursor: "pointer", fontFamily: "inherit" }}>
+            <Icon name="sparkles" size={12} /> Ask Aurora Pro for a deeper answer
           </button>
         )}
         {message.isError && message.retryText && canRetry && (
@@ -480,6 +517,9 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
   const [waited, setWaited] = useState(0);
   const listRef = useRef(null);
   const quick = useQuickQuestions();
+  const [proNext, setProNext] = useState(false);      // the next message goes to Aurora Pro
+  const [sendingPro, setSendingPro] = useState(false);
+  const [offer, setOffer] = useState(null);           // a big question waiting for "Pro or standard?"
 
   // "Thinking… 4s": a reply that uses the AI can take a while.
   useEffect(() => {
@@ -495,12 +535,22 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
     }
   }, [messages, sending]);
 
-  async function handleSend(text) {
+  async function handleSend(text, { decided = null } = {}) {
     const value = (text ?? input).trim();
     if (!value || sending) return;
+    // A big question: Aurora offers Pro first, and the user decides.
+    if (decided === null && !proNext && quick.proAllowed && text === undefined
+        && needsPro(value, [...quick.common, ...quick.yours.map(q => q.text)])) {
+      setOffer(value);
+      return;
+    }
+    setOffer(null);
     setInput("");
     setShowQuick(false);
-    const data = await sendMessage(value);
+    const usePro = decided === "pro" || (proNext && quick.proAllowed);
+    setProNext(false);                  // Pro is chosen per message
+    setSendingPro(usePro);
+    const data = await sendMessage(value, usePro ? { pro: true } : undefined);
     if (data?.actions?.length && onActionsTaken) onActionsTaken(data.actions);
     quick.load();                       // a question asked again may now be one of "yours"
   }
@@ -531,8 +581,8 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
         marginBottom:   12,
       }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--text)" }}>
-            Aurora
+          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--text)", display: "flex", alignItems: "center", gap: 8 }}>
+            <AuroraLogo size={26} /> Aurora
           </h2>
           <p className="aurora-sub" style={{ margin: "2px 0 0", fontSize: 12, color: "var(--muted)" }}>
             Your personal assistant: money, plans and decisions.
@@ -590,7 +640,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
           <div style={{ padding: "24px 8px" }}>
             <Heads onAsk={handleSend} />
             <div style={{ color: "var(--muted)", fontSize: 14, marginBottom: 14, textAlign: "center" }}>
-              <Icon name="wave" size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />Hi! I'm Aurora. Ask me anything about your money, or think a decision through with me:
+              <AuroraLogo size={56} style={{ margin: "0 auto 10px" }} />Hi! I'm Aurora. Ask me anything about your money, or think a decision through with me:
             </div>
             <div style={{ maxWidth: 420, margin: "0 auto" }}>
               <QuickList yours={quick.yours} common={quick.common} onAsk={handleSend} onHide={quick.hide} />
@@ -607,6 +657,11 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
                 onAskAi={i === messages.length - 1 && !sending ? async text => {
                   const data = await sendMessage(text, { forceAi: true });
                   if (data?.actions?.length && onActionsTaken) onActionsTaken(data.actions);
+                } : undefined}
+                onAskPro={quick.proAllowed && i === messages.length - 1 && !sending ? async text => {
+                  setSendingPro(true);
+                  const data = await sendMessage(text, { pro: true, reask: true });
+                  if (data?.actions?.length && onActionsTaken) onActionsTaken(data.actions);
                 } : undefined} />
             ))}
             {sending && (
@@ -619,7 +674,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
                   color:        "var(--muted)",
                   fontSize:     14,
                 }}>
-                  Thinking…{waited >= 3 ? ` ${waited}s` : ""}
+                  {sendingPro ? "Aurora Pro is thinking…" : "Thinking…"}{waited >= 3 ? ` ${waited}s` : ""}
                 </div>
               </div>
             )}
@@ -640,20 +695,57 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
           <QuickList yours={quick.yours} common={quick.common} onAsk={handleSend} onHide={quick.hide} />
         </div>
       )}
-      {messages.length > 0 && (
-        <button onClick={() => setShowQuick(v => !v)} aria-expanded={showQuick}
-          style={{ ...syncBtnStyle, alignSelf: "flex-start", marginBottom: 8, minHeight: 36, color: "var(--accent-text)" }}>
-          <Icon name="zap" size={13} /> {showQuick ? "Hide quick questions" : "Quick questions"}
-        </button>
-      )}
 
       {/* ── Input ── */}
+      {offer && !sending && (
+        <div role="dialog" aria-label="Use Aurora Pro?"
+          style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8, padding: "10px 12px",
+                   borderRadius: 12, border: `1px solid color-mix(in srgb, ${PRO} 35%, transparent)`,
+                   background: `color-mix(in srgb, ${PRO} 8%, transparent)` }}>
+          <AuroraLogo size={26} pro title="Aurora Pro" />
+          <div style={{ flex: "1 1 160px", minWidth: 0, fontSize: 12.5, lineHeight: 1.4, color: "var(--text)" }}>
+            <strong>This looks like a big one.</strong> Aurora Pro gives a deeper, more careful answer. It costs a bit more.
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button type="button" onClick={() => handleSend(offer, { decided: "pro" })}
+              style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: PRO, border: "none", borderRadius: 8,
+                       padding: "7px 11px", minHeight: 34, cursor: "pointer", fontFamily: "inherit" }}>Use Pro</button>
+            <button type="button" onClick={() => handleSend(offer, { decided: "standard" })}
+              style={{ fontSize: 12, fontWeight: 600, color: "var(--text)", background: "var(--card)", border: "1px solid var(--border)",
+                       borderRadius: 8, padding: "7px 11px", minHeight: 34, cursor: "pointer", fontFamily: "inherit" }}>Standard</button>
+          </div>
+        </div>
+      )}
+      {(messages.length > 0 || quick.proAllowed) && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+          {messages.length > 0 && (
+            <button type="button" onClick={() => setShowQuick(v => !v)} aria-expanded={showQuick} aria-label="Quick questions"
+              title="Quick questions: free answers from your own figures"
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, minHeight: 32,
+                       color: showQuick ? "var(--accent-ink)" : "var(--accent-text)", background: showQuick ? "var(--accent)" : "transparent",
+                       border: "1px solid var(--border)", borderRadius: 999, padding: "4px 11px", cursor: "pointer", fontFamily: "inherit" }}>
+              <Icon name="zap" size={12} /> Quick
+            </button>
+          )}
+          {quick.proAllowed && (
+            <button type="button" onClick={() => setProNext(v => !v)} aria-pressed={proNext}
+              title="Aurora Pro uses a stronger model for better plans and advice. It costs more, so it's only for the next message."
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, minHeight: 32,
+                       color: proNext ? "#fff" : PRO, background: proNext ? PRO : "transparent",
+                       border: `1px solid ${proNext ? PRO : `color-mix(in srgb, ${PRO} 40%, transparent)`}`,
+                       borderRadius: 999, padding: "4px 11px", cursor: "pointer", fontFamily: "inherit" }}>
+              <Icon name="sparkles" size={12} /> Pro {proNext ? "on" : "off"}
+            </button>
+          )}
+          {proNext && <span style={{ fontSize: 11, color: "var(--muted)", minWidth: 0 }}>Next message only · costs more</span>}
+        </div>
+      )}
       <div style={{ display: "flex", gap: 8 }}>
         <textarea
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => { setInput(e.target.value); if (offer) setOffer(null); }}
           onKeyDown={handleKeyDown}
-          placeholder="Ask anything, or: coffee 4.50"
+          placeholder={proNext ? "Ask Aurora Pro…" : "Ask anything, or: coffee 4.50"}
           rows={1}
           style={{
             flex:         1,
@@ -663,7 +755,7 @@ export default function Assistant({ onActionsTaken, onClose, wide, onToggleWide 
             fontSize:     16,
             color:        "var(--text)",
             background:   "var(--card)",
-            border:       "1px solid var(--border)",
+            border:       proNext ? `1px solid ${PRO}` : "1px solid var(--border)",
             borderRadius: 10,
             padding:      "12px 14px",
             outline:      "none",

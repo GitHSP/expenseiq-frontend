@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import Assistant from "../pages/Assistant";
 import { setChatUser } from "../utils/chatDb";
+import AuroraLogo from "./AuroraLogo";
 import Icon from "./Icon";
 
 // Floating chat button (bottom-right) that opens the assistant in a panel
@@ -68,8 +69,9 @@ export default function AssistantWidget({ onActionsTaken, userId }) {
         onClick={() => setOpen(o => !o)}
         aria-label={open ? "Close Aurora" : "Ask Aurora"}
         title="Ask Aurora"
+        style={open ? undefined : { padding: 0, overflow: "hidden", background: "#070b1f" }}
       >
-        <Icon name={open ? "x" : "chat"} size={open ? 22 : 26} />
+        {open ? <Icon name="x" size={22} /> : <AuroraLogo size={56} title="Ask Aurora" />}
       </button>
     </>
   );

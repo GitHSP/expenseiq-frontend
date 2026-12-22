@@ -135,12 +135,13 @@ export function useAssistant() {
 
   // `retry`: ask again after a failed reply, without adding the question twice.
   // `forceAi`: ask the AI properly when a quick answer missed the point.
-  const sendMessage = useCallback(async (text, { retry = false, forceAi = false } = {}) => {
+  // `pro`: answer with Aurora Pro. `reask`: ask the last question again (Pro), without adding it twice.
+  const sendMessage = useCallback(async (text, { retry = false, forceAi = false, pro = false, reask = false } = {}) => {
     const trimmed = (text || "").trim();
     if (!trimmed || sending || !dekRef.current) return null;
 
     setError(null);
-    if (!retry && !forceAi) await saveMessage({ role: "user", content: trimmed });
+    if (!retry && !forceAi && !reask) await saveMessage({ role: "user", content: trimmed, ...(pro ? { pro: true } : {}) });
     setSending(true);
     const run = { id: (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 40),
                   controller: new AbortController(), stopped: false };
@@ -152,16 +153,16 @@ export function useAssistant() {
       // Error notes aren't part of the conversation, and the last 30
       // messages are plenty of context (and keep requests quick).
       // Asking properly: leave out quick answers, so the question is the last thing sent.
-      const history = decrypted.filter(m => !m.isError && !(forceAi && m.quick))
+      const history = decrypted.filter(m => !m.isError && !((forceAi || reask) && m.quick))
         .map(m => ({ role: m.role, content: m.content + planNote(m) })).slice(-30);
       while (history.length && history[0].role !== "user") history.shift();
       while (history.length && history[history.length - 1].role !== "user") history.pop();
-      const data = await assistantAPI.chat(history, { forceAi, requestId: run.id, signal: run.controller.signal });
+      const data = await assistantAPI.chat(history, { forceAi, pro, requestId: run.id, signal: run.controller.signal });
       if (run.stopped) throw new DOMException("Stopped", "AbortError");
 
       await saveMessage({ role: "assistant", content: data.reply || "Done.", actions: data.actions || [],
                           ...(data.charts?.length ? { charts: data.charts } : {}),
-                          ...(data.quick ? { quick: true, askedText: trimmed } : {}) });
+                          askedText: trimmed, ...(data.quick ? { quick: true } : {}), ...(data.pro ? { pro: true } : {}) });
       return data;
     } catch (err) {
       if (run.stopped || err?.name === "AbortError") {
