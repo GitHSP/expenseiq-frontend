@@ -31,6 +31,23 @@ async function decryptRecord(dek, record) {
 
 // What a vacation plan card showed, in words, so the AI can keep working on the same
 // trip in follow-ups (the card's figures aren't in the reply text).
+// What really happened in an earlier reply (changes made, cards shown), so Aurora
+// can follow the conversation instead of guessing what she did.
+function doneNote(m) {
+  if (m.role !== "assistant") return "";
+  const done = (m.actions || []).map(a => a.message).filter(Boolean);
+  const shown = (m.charts || []).map(c => {
+    if (c.kind === "debt_plan_card" && c.plan) {
+      const p = c.plan;
+      return `debt plan card: ${p.first?.join(", ")} first from ${p.starts}, extra ${p.extra}/month, `
+        + `${p.target?.name} paid off ${p.target?.paid_off_plan} (minimums only ${p.target?.paid_off_minimums_only})`;
+    }
+    return c.kind === "vacation" ? "" : `chart: ${c.title || c.kind}`;
+  }).filter(Boolean);
+  const parts = [done.length ? `changed: ${done.join("; ")}` : "", shown.length ? `shown: ${shown.join("; ")}` : ""].filter(Boolean);
+  return parts.length ? `\n\n[In this reply, ${parts.join(". ")}]` : "";
+}
+
 function planNote(m) {
   const v = (m.charts || []).find(c => c.kind === "vacation" && c.plan);
   if (!v) return "";
@@ -154,7 +171,7 @@ export function useAssistant() {
       // messages are plenty of context (and keep requests quick).
       // Asking properly: leave out quick answers, so the question is the last thing sent.
       const history = decrypted.filter(m => !m.isError && !((forceAi || reask) && m.quick))
-        .map(m => ({ role: m.role, content: m.content + planNote(m) })).slice(-30);
+        .map(m => ({ role: m.role, content: m.content + planNote(m) + doneNote(m) })).slice(-30);
       while (history.length && history[0].role !== "user") history.shift();
       while (history.length && history[history.length - 1].role !== "user") history.pop();
       const data = await assistantAPI.chat(history, { forceAi, pro, requestId: run.id, signal: run.controller.signal });
