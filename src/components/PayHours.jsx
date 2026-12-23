@@ -101,7 +101,9 @@ function PayItem({ item, next, fmt, save }) {
   const [editing, setEditing] = useState(!item.setup);
   const [draft, setDraft] = useState({});          // week start -> what's typed
   const [saving, setSaving] = useState(false);
+  const [totals, setTotals] = useState({});        // payday -> the total as typed
   const [showPast, setShowPast] = useState(false);
+  const [byWeek, setByWeek] = useState(false);     // every 2 weeks: one total per paycheque unless they ask for weeks
   const setup = item.setup;
 
   if (!setup || editing) {
@@ -116,6 +118,17 @@ function PayItem({ item, next, fmt, save }) {
     const over = setup.overtime_after ? Math.max(num(h) - num(setup.overtime_after), 0) : 0;
     return sum + (num(h) - over + over * 1.5) * num(setup.net_per_hour);
   }, 0);
+  // One total for the paycheque, as on a pay stub: shared evenly over its weeks.
+  const totalOf = p => {
+    const typed = p.weeks.map(hoursOf);
+    return typed.every(h => h === "") ? "" : String(Math.round(typed.reduce((s, h) => s + num(h), 0) * 100) / 100);
+  };
+  const setTotal = (p, v) => {
+    setTotals(t => ({ ...t, [p.payday]: v }));
+    const each = Math.round((num(v) / p.weeks.length) * 100) / 100;
+    setDraft(d => ({ ...d, ...Object.fromEntries(p.weeks.map((w, i) => [w.start, v === "" ? ""
+      : String(i < p.weeks.length - 1 ? each : Math.round((num(v) - each * (p.weeks.length - 1)) * 100) / 100)])) }));
+  };
   const dirty = Object.keys(draft).length > 0;
   const upcoming = item.pays.filter(p => !p.past), past = item.pays.filter(p => p.past);
   const expected = setup.source === "expected";
@@ -123,12 +136,17 @@ function PayItem({ item, next, fmt, save }) {
 
   async function saveHours() {
     setSaving(true);
-    if (await save({ weeks: draft }, expected ? "Hours saved. Your plan is updated" : "Hours saved")) setDraft({});
+    if (await save({ weeks: draft }, expected ? "Hours saved. Your plan is updated" : "Hours saved")) { setDraft({}); setTotals({}); }
     setSaving(false);
   }
 
   const payCard = p => {
     const typed = p.weeks.some(w => hoursOf(w) !== "");
+    // Hours for only one of the weeks: a total would hide that, so show the weeks.
+    const some = p.weeks.filter(w => hoursOf(w) !== "").length;
+    const weekly = byWeek || p.weeks.length === 1 || (some > 0 && some < p.weeks.length);
+    const shifts = p.weeks.every(w => w.my_day_hours !== null)
+      ? Math.round(p.weeks.reduce((s, w) => s + w.my_day_hours, 0) * 100) / 100 : 0;
     const amount = payOf(p), diff = amount - num(p.planned);
     return (
       <div key={p.payday} className="card" style={{ marginBottom: 10, padding: "14px 16px" }}>
@@ -141,13 +159,26 @@ function PayItem({ item, next, fmt, save }) {
             : <span style={{ color: diff > 0 ? GREEN : RED, fontWeight: 600 }}>{fmt(Math.abs(diff))} {diff > 0 ? "more" : "less"} than usual</span>}
           {p.actual !== null && <> · <b style={{ color: "var(--text)" }}>{fmt(num(p.actual))} received</b></>}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+        {!weekly && (
+          <div>
+            <label style={label} htmlFor={`t-${p.payday}`}>Total hours, {short(p.weeks[0].start)} to {short(p.weeks[p.weeks.length - 1].end)}</label>
+            <input id={`t-${p.payday}`} style={input} type="number" inputMode="decimal" min={0} max={120 * p.weeks.length} step="0.25"
+              placeholder="Hours on this paycheque" value={totals[p.payday] ?? totalOf(p)} onChange={e => setTotal(p, e.target.value)} />
+            {shifts > 0 && num(totalOf(p)) !== shifts && (
+              <button className="btn-ghost" style={{ padding: "4px 0", fontSize: 12, marginTop: 2 }} onClick={() => setTotal(p, String(shifts))}>
+                Use {shifts} from My day
+              </button>
+            )}
+            {p.weeks.some(w => w.away) && <div style={hint}>You have a trip then. Type the hours you'll really work.</div>}
+          </div>
+        )}
+        {weekly && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           {p.weeks.map(w => (
             <div key={w.start}>
               <label style={label} htmlFor={`h-${w.start}`}>{short(w.start)} to {short(w.end)}</label>
               <input id={`h-${w.start}`} style={input} type="number" inputMode="decimal" min={0} max={120} step="0.25"
                 placeholder="Hours" value={hoursOf(w)}
-                onChange={e => { const v = e.target.value; setDraft(d => ({ ...d, [w.start]: v })); }} />
+                onChange={e => { const v = e.target.value; setTotals({}); setDraft(d => ({ ...d, [w.start]: v })); }} />
               {w.my_day_hours !== null && w.my_day_hours > 0 && num(hoursOf(w)) !== w.my_day_hours && (
                 <button className="btn-ghost" style={{ padding: "4px 0", fontSize: 12, marginTop: 2 }}
                   onClick={() => setDraft(d => ({ ...d, [w.start]: String(w.my_day_hours) }))}>
@@ -157,7 +188,7 @@ function PayItem({ item, next, fmt, save }) {
               {w.away && <div style={hint}>You have a trip then. Type the hours you'll really work.</div>}
             </div>
           ))}
-        </div>
+        </div>}
       </div>
     );
   };
@@ -201,6 +232,18 @@ function PayItem({ item, next, fmt, save }) {
         {dirty && expected && <div style={hint}>Save your hours to update this.</div>}
       </div>
 
+      {item.frequency === "biweekly" && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>
+            {byWeek ? "Hours for each week" : setup.overtime_after
+              ? "One total for both weeks, split evenly. If one week has overtime, enter each week."
+              : "One total for both weeks, as on your pay stub"}
+          </span>
+          <button className="btn-ghost" style={{ padding: "4px 0", fontSize: 12 }} onClick={() => setByWeek(b => !b)}>
+            {byWeek ? "Enter one total" : "Enter each week"}
+          </button>
+        </div>
+      )}
       {upcoming.map(payCard)}
       {past.length > 0 && (
         <button className="btn-ghost" aria-expanded={showPast} style={{ padding: "6px 0", fontSize: 13, marginBottom: 8 }} onClick={() => setShowPast(s => !s)}>
@@ -211,7 +254,7 @@ function PayItem({ item, next, fmt, save }) {
       {dirty && (
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           <button className="btn-primary" style={{ flex: 1 }} onClick={saveHours} disabled={saving}>{saving ? "Saving..." : "Save hours"}</button>
-          <button className="btn-secondary" onClick={() => setDraft({})} disabled={saving}>Cancel</button>
+          <button className="btn-secondary" onClick={() => { setDraft({}); setTotals({}); }} disabled={saving}>Cancel</button>
         </div>
       )}
     </>
