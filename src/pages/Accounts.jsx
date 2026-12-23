@@ -6,6 +6,7 @@ import Icon from "../components/Icon";
 import { BalanceEditor } from "../components/AvailableBalance";
 import DocumentsPanel from "../components/DocumentsPanel";
 import ReviewTab from "../components/ReviewTab";
+import IncomeReview from "../components/IncomeReview";
 import { accountsAPI, financialPlannerAPI } from "../utils/api";
 
 // Accounts: every bank account and card the user has uploaded statements for.
@@ -31,6 +32,7 @@ const TX_KINDS = {
   transfer:  { label: "Transfer",         color: "#7c3aed" },
   duplicate: { label: "Already recorded", color: "#d97706" },
   skipped:   { label: "Not saved",        color: "#64748b" },
+  not_income: { label: "Not income",      color: "#64748b" },
 };
 const FREQ = { weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly", once: "Seen once" };
 const FULL = 0.97;      // coverage at or above this counts as the whole month
@@ -62,6 +64,7 @@ function Tabs({ tab, setTab, reviewCount }) {
         { id: "cards",        label: "Cards",        icon: "credit-card" },
         { id: "recurring",    label: "Recurring",    icon: "repeat" },
         { id: "transactions", label: "Transactions", icon: "receipt" },
+        { id: "income",       label: "Income",       icon: "banknote" },
         { id: "review",       label: "Review",       icon: "check-circle", badge: reviewCount },
       ].map(t => (
         <button key={t.id} onClick={() => setTab(t.id)} style={{
@@ -695,7 +698,7 @@ function TransactionsTab({ accounts, months, filter, setFilter, fmt, onChanged }
                       title="Change what this is — an expense or income entry is added or removed to match"
                       style={{ fontSize: 11, fontWeight: 700, color: k.color, background: `${k.color}14`,
                                border: `1px solid ${k.color}40`, borderRadius: 4, padding: "1px 4px", cursor: "pointer" }}>
-                      {(KIND_CHOICES.includes(t.kind) ? KIND_CHOICES : [t.kind, ...KIND_CHOICES]).map(x => (
+                      {[...new Set([t.kind, ...KIND_CHOICES, ...(positive ? ["not_income"] : [])])].map(x => (
                         <option key={x} value={x}>{(TX_KINDS[x] || TX_KINDS.skipped).label}</option>
                       ))}
                     </select>
@@ -1176,6 +1179,13 @@ export default function Accounts({ formatAmount, onImport, refreshKey, onEntries
           )}
 
           {tab === "recurring" && <RecurringTab recurring={recurring} accounts={accounts} months={months} fmt={fmt} />}
+
+          {tab === "income" && (
+            <IncomeReview fmt={fmt} onChanged={() => {
+              onDebtsChanged?.();
+              onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true });
+            }} />
+          )}
 
           {tab === "review" && (
             <ReviewTab fmt={fmt} onChanged={() => { onReviewed?.(); onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true }); }} />

@@ -110,7 +110,8 @@ export default function RecurringTab({
   const num = v => parseFloat(v) || 0;
   const now = new Date();
   // What an item comes to this month: per pay × paydays for weekly/biweekly.
-  const monthly = r => STEP_DAYS[r.frequency]
+  // (income planned from hours: the server's figure, see PayHours).
+  const monthly = r => r.expected_this_month ? num(r.expected_this_month) : STEP_DAYS[r.frequency]
     ? num(r.amount) * paydaysIn(r, now.getFullYear(), now.getMonth()).length
     : MONTH_STEP[r.frequency] ? (dueThisMonth(r, now.getFullYear(), now.getMonth()) ? num(r.amount) : 0)
     : num(r.amount);
@@ -436,6 +437,7 @@ export default function RecurringTab({
                 </div>
                 <div style={{ fontWeight: 700, fontSize: 14, color: item.category === "income" ? "#059669" : "var(--text)", flexShrink: 0 }}>
                   {fmt(item.amount, item)}
+                  {item.expected_this_month && <div style={{ fontSize: 11, fontWeight: 500, color: "var(--muted)", textAlign: "right" }}>planned from hours</div>}
                   {STEP_DAYS[item.frequency] && <span style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>/pay</span>}
                 </div>
                 <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>

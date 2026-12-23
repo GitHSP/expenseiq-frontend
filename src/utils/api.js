@@ -330,6 +330,11 @@ export const categoriesAPI = {
 };
 
 export const accountsAPI = {
+  incomeReview: async (month) => handleResponse(await authFetch(
+    `${BASE_URL}/statements/income-review/${month ? `?month=${encodeURIComponent(month)}` : ""}`, { headers: getHeaders(true) })),
+  resolveIncome: async (body) => handleResponse(await authFetch(`${BASE_URL}/statements/income-review/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify(body),
+  })),
   review: async (countOnly) => handleResponse(await authFetch(`${BASE_URL}/statements/review/${countOnly ? "?count=1" : ""}`, { headers: getHeaders(true) })),
   resolveReview: async (body) => handleResponse(await authFetch(`${BASE_URL}/statements/review/`, {
     method: "POST", headers: getHeaders(true), body: JSON.stringify(body),
@@ -553,6 +558,12 @@ export const financialPlannerAPI = {
     });
     return handleResponse(res);
   },
+
+  // ── Hourly pay: planned, expected (from hours) and actual income ──
+  getPayHours: async () => handleResponse(await authFetch(`${FP_URL}/pay-hours/`, { method: "GET", headers: getHeaders(true) })),
+  savePayHours: async (data) => handleResponse(await authFetch(`${FP_URL}/pay-hours/`, {
+    method: "PUT", headers: getHeaders(true), body: JSON.stringify(data),
+  })),
 
   // ── Investments (insurance, chits, RDs) and net worth ──
   getInvestments: async () => {

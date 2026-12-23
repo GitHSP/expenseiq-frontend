@@ -1,6 +1,7 @@
 import { useEffect, useState }     from "react";
 import ChecklistConfirmModal       from "../components/ChecklistConfirmModal";
 import RecurringTab                from "../components/RecurringTab";
+import PayHours                    from "../components/PayHours";
 import NextMonthPlan, { CardsLikely } from "../components/NextMonthPlan";
 import CashFlow                    from "../components/CashFlow";
 import SpendingLimits              from "../components/SpendingLimits";
@@ -730,7 +731,7 @@ export default function FinancialPlanner({
 
       {activeTab === "payments" && (
         <div style={{ display:"inline-flex", gap:4, marginBottom:14, background:"var(--bg)", border:"1px solid var(--border)", borderRadius:8, padding:3 }}>
-          {[["this", "This month"], ["next", "Next month"], ["setup", "Set up"]].map(([id, label]) => (
+          {[["this", "This month"], ["next", "Next month"], ["hours", "Income"], ["setup", "Set up"]].map(([id, label]) => (
             <button key={id} onClick={() => setPlanMonth(id)} style={{
               background: planMonth === id ? C.blue : "transparent", color: planMonth === id ? "var(--accent-ink)" : C.muted,
               border:"none", borderRadius:6, padding:"6px 12px", fontWeight:600, fontSize:12, cursor:"pointer", fontFamily:"inherit",
@@ -984,6 +985,10 @@ export default function FinancialPlanner({
       {/* ════════════════════════════════════
           TAB — RECURRING PAYMENTS
       ════════════════════════════════════ */}
+      {activeTab === "payments" && planMonth === "hours" && (
+        <PayHours fmt={fmt} showMsg={showMsg} onChanged={onPlannerChanged} onOpenSetup={() => setPlanMonth("setup")} />
+      )}
+
       {activeTab === "payments" && planMonth === "setup" && (
         <RecurringTab
           recurring={recurring}
