@@ -75,10 +75,28 @@ export default function ExtraPaid({ fmt, toCAD = v => v, refreshKey, onChanged =
               {c.lower ? "↓ " : "↑ "}{c.name}: {fmt(Math.abs(Number(c.difference)))} {c.lower ? "lower" : "higher"} than the Planner expected
             </div>
             <div style={{ color: "var(--text)", marginTop: 2 }}>
-              Statement to {c.period_end}: Planner expected {fmt(Number(c.expected))}, the statement gives {fmt(Number(c.actual))}.
-              {" "}Paid on it {fmt(Number(c.paid))} (planned {fmt(Number(c.planned))})
+              {c.last != null
+                ? <>Previous balance <b>{fmt(Number(c.last))}</b> → new balance <b>{fmt(Number(c.actual))}</b>
+                    {Math.abs(Number(c.change)) >= 1 && (
+                      <b style={{ color: Number(c.change) > 0 ? "#d97706" : "#059669" }}>
+                        {" "}({Number(c.change) > 0 ? "up" : "down"} {fmt(Math.abs(Number(c.change)))})
+                      </b>
+                    )}</>
+                : <>New balance <b>{fmt(Number(c.actual))}</b></>}
+              {" "}· statement to {c.period_end}
+            </div>
+            <div style={{ color: "var(--muted2)", marginTop: 2 }}>
+              Planner expected {fmt(Number(c.expected))}
+              {c.last != null && <>: previous balance − planned payment {fmt(Number(c.planned))}
+                {Number(c.expected_interest) > 0 && <> + a month's interest {fmt(Number(c.expected_interest))}</>}</>}
+            </div>
+            <div style={{ color: "var(--text)", marginTop: 2 }}>
+              Paid on it {fmt(Number(c.paid))} (planned {fmt(Number(c.planned))})
               {Number(c.extra_paid) > 0 && <b style={{ color: "#059669" }}> · {fmt(Number(c.extra_paid))} extra</b>}
-              {Number(c.spent) > 0 && <> · spending and interest {fmt(Number(c.spent))}</>}.
+              {c.purchases == null
+                ? Number(c.spent) > 0 && <> · spending and interest {fmt(Number(c.spent))}</>
+                : [["purchases", c.purchases], ["interest", c.interest], ["fees", c.fees]].filter(([, v]) => Number(v) > 0)
+                    .map(([k, v]) => <span key={k}> · {k} {fmt(Number(v))}</span>)}
             </div>
             {Number(c.new_extra) > 0 && (
               <div style={{ color: "var(--muted2)", marginTop: 2 }}>

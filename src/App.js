@@ -166,6 +166,8 @@ useEffect(() => {
   // drop back to the loading skeleton (which would unmount the chat).
   function handleAssistantActions(actions) {
     const tools = new Set(actions.map(a => a.tool));
+    const theme = actions.filter(a => a.tool === "set_theme").pop()?.input?.theme;     // "make it dark"
+    if (theme === "dark" || theme === "light") setDarkMode(theme === "dark");
     const touches = (...names) => names.some(n => tools.has(n));
     if (touches("add_expense", "update_expense", "delete_expense")) {
       reloadExpenses({ silent: true });
