@@ -59,6 +59,7 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
             )}
             . Before new spending.
           </div>
+          {plan.card_usage.expected && <CardsLikely m={plan.card_usage.expected} fmt={fmt} />}
         </div>
       )}
 
@@ -101,6 +102,21 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
         ))}
       </div>
     </>
+  );
+}
+
+// The likely end of a month once the usual card spending is counted; a warning when it's over the target.
+export function CardsLikely({ m, fmt }) {
+  const name = new Date(`${m.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" });
+  return (
+    <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.45, color: m.over_target ? "var(--warn-text)" : "var(--muted2)" }}>
+      <b>{name} will likely end at {m.usage}%</b>{m.target !== null ? `, target ${m.target}%` : ""}
+      {m.over_target ? ` (${fmt(m.over_by)} over).` : "."}
+      <span style={{ display: "block", fontSize: 12, color: "var(--muted2)" }}>
+        Counts about {fmt(m.new_spending)} of spending not in your balances yet, from your last statements ({fmt(m.a_month)} a month). An estimate; your payments don't change.
+        {m.no_statements.length > 0 && ` Not counted (no recent statement): ${m.no_statements.join(", ")}.`}
+      </span>
+    </div>
   );
 }
 

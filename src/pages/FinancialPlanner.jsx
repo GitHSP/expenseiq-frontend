@@ -1,7 +1,7 @@
 import { useEffect, useState }     from "react";
 import ChecklistConfirmModal       from "../components/ChecklistConfirmModal";
 import RecurringTab                from "../components/RecurringTab";
-import NextMonthPlan               from "../components/NextMonthPlan";
+import NextMonthPlan, { CardsLikely } from "../components/NextMonthPlan";
 import CashFlow                    from "../components/CashFlow";
 import SpendingLimits              from "../components/SpendingLimits";
 import SavingsGoals                from "../components/SavingsGoals";
@@ -406,6 +406,7 @@ export default function FinancialPlanner({
                   : "Every debt gets its minimum; cards over 90% come just under it; everything left over goes to the highest-interest debt."}
                 {" "}This month's payments below follow it.
               </div>
+              {(planInfo?.with_usual_spending?.warnings || []).map(m => <CardsLikely key={m.month} m={m} fmt={fmt} />)}
             </div>
             <select value={cardStrategy} disabled={planBusy} aria-label="Plan the Planner follows"
               onChange={e => switchPlan(e.target.value)}

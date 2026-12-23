@@ -25,6 +25,13 @@ export default function ComingUp({ fmt, refreshKey, onOpenAccounts, onOpenPlanne
       sub: `Closes ${new Date(`${c.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${c.percent}% used · gets it under 30% for your credit score`,
       tone: "var(--warn-text)", onClick: onOpenPlanner,
     })),
+    // This month or next will likely end over the card target once usual spending is counted.
+    ...(data.cards_over || []).map(m => ({
+      key: `over-${m.month}`, icon: "credit-card",
+      label: `Cards likely ${Math.round(m.usage * 10) / 10}% in ${new Date(`${m.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" })}, target ${m.target}%`,
+      sub: `${fmt(m.over_by)} over, with about ${fmt(m.new_spending)} of usual spending`,
+      tone: "var(--warn-text)", onClick: onOpenPlanner,
+    })),
     // Several cards near their limit, or several accounts behind on statements: one line each.
     ...(data.limits.length === 1 ? [{
       key: "limit", icon: "credit-card", label: `${data.limits[0].label} is near its limit`,
