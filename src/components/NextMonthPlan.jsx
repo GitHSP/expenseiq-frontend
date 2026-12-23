@@ -23,6 +23,8 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
   const shortMonth = new Date(plan.year, plan.month - 1).toLocaleDateString("en-US", { month: "short" });
   const left = parseFloat(plan.left_over) || 0;
   const hasIncome = plan.income.length > 0;
+  const extras = plan.extras || [];
+  const extraTotal = extras.reduce((t, r) => t + (parseFloat(r.amount) || 0), 0);
 
   return (
     <>
@@ -38,8 +40,10 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
           sub={hasIncome ? `${plan.income.length} pay${plan.income.length === 1 ? "" : "s"}` : "Add it in Recurring"} />
         <Stat label="Payments" value={fmt(plan.payments_total)} sub={`${plan.payments.length} item${plan.payments.length === 1 ? "" : "s"}`} />
         {hasIncome && (
-          <Stat label={left < 0 ? "Short by" : "Left over"} value={fmt(Math.abs(left))} color={left < 0 ? "#dc2626" : "#059669"}
-            sub={left < 0 ? "payments are more than income" : plan.extra_to ? `extra payment to ${plan.extra_to}` : null} />
+          <Stat label={left - extraTotal < 0 ? "Short by" : "Left over"} value={fmt(Math.abs(left - extraTotal))}
+            color={left - extraTotal < 0 ? "#dc2626" : "#059669"}
+            sub={left < 0 ? "payments are more than income"
+              : extraTotal > 0 ? `after ${fmt(extraTotal)} extra to ${plan.extra_to}` : null} />
         )}
       </div>
 
@@ -83,6 +87,18 @@ export default function NextMonthPlan({ fmt, recurring, debts, labels = {}, icon
             <span style={{ whiteSpace: "nowrap" }}>{fmt(plan.payments_total)}</span>
           </div>
         )}
+        {extras.map((r, i) => (
+          <div key={`x-${i}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "10px 0",
+            borderTop: "1px solid var(--subtle2)" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#059669", overflowWrap: "anywhere" }}>{r.label}</div>
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                Extra payment{r.due_day ? ` · ${shortMonth} ${r.due_day}` : ""} · from what's left over
+              </div>
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#059669", whiteSpace: "nowrap" }}>{fmt(r.amount)}</div>
+          </div>
+        ))}
       </div>
     </>
   );

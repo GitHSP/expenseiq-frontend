@@ -193,9 +193,7 @@ export default function Upcoming({ formatAmount, debts = [], toggleChecklistItem
   function onTick(row) {
     const item = row.item;
     if (item.is_completed) { toggle(item); return; }
-    // A card or loan payment asks how much was paid, as in the Planner; a bill is just paid.
-    if (["debt_min", "debt_extra"].includes(item.category)) { setConfirm(item); return; }
-    toggle(item);
+    setConfirm(item);                    // asks how much was paid, as in the Planner
   }
 
   if (err) return <div className="card" style={{ color: "var(--neg-text)" }}>{err}</div>;

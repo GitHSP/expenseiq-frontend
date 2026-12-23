@@ -1,12 +1,12 @@
 import { useState } from "react";
 import Icon, { IconLabel, stripEmoji } from "./Icon";
 
-// Marking a card or loan payment paid: the planned amount or what was really
+// Marking any payment paid: the planned amount or what was really
 // paid. Nothing is added to expenses; the statement upload brings it in.
 export default function ChecklistConfirmModal({
   item, debt, onConfirm, onCancel, fmt = (v) => `$${(parseFloat(v) || 0).toFixed(2)}`, currency = "CAD",
 }) {
-  // A card or loan payment: the planned amount, or what was really paid (extra on a card).
+  // The planned amount, or what was really paid (extra on a card, a higher bill).
   const [paidOther, setPaidOther] = useState(false);
   const [otherText, setOtherText] = useState("");
   // Ticking always lowers the balance; the next statement upload sets the exact one.
@@ -18,8 +18,9 @@ export default function ChecklistConfirmModal({
   const isSavings     = item.category === "savings";
   const planned       = parseFloat(item.amount) || 0;
   const typed         = parseFloat(otherText);
-  const other         = isDebtPayment && paidOther;          // typed in the app's currency
-  const amount        = planned;
+  const hasPlan       = planned > 0;
+  const other         = paidOther || !hasPlan;               // typed in the app's currency
+  const blocked       = hasPlan && other && !(typed > 0);     // no planned amount: it can be left empty
   const choice = on => ({
     flex: "1 1 140px", minHeight: 52, padding: "8px 12px", borderRadius: 10, textAlign: "left", cursor: "pointer",
     fontFamily: "inherit", color: "var(--text)", background: on ? "var(--accent-bg)" : "var(--subtle)",
@@ -51,49 +52,26 @@ export default function ChecklistConfirmModal({
           </div>
         </div>
 
-        {/* Card or loan: minimum or another amount */}
-        {isDebtPayment && (
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>How much did you pay?</div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" style={choice(!paidOther)} onClick={() => setPaidOther(false)} aria-pressed={!paidOther}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>The planned amount</div>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>{fmt(planned, item)}</div>
-              </button>
-              <button type="button" style={choice(paidOther)} onClick={() => setPaidOther(true)} aria-pressed={paidOther}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>A different amount</div>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>{paidOther && typed > 0 ? `${typed}` : "Enter it"}</div>
-              </button>
-            </div>
-            {paidOther && (
-              <input type="number" min="0" step="0.01" inputMode="decimal" autoFocus value={otherText}
-                onChange={e => setOtherText(e.target.value)} placeholder={`Amount paid (${currency})`} aria-label="Amount paid"
-                style={{ width: "100%", marginTop: 10, background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8,
-                         padding: "11px 12px", color: "var(--text)", fontSize: 15, fontFamily: "inherit", boxSizing: "border-box" }} />
-            )}
-          </div>
-        )}
-
-        {/* Amount */}
-        {amount > 0 && !isDebtPayment && (
-          <div style={{
-            background:    "var(--bg)",
-            borderRadius:  10,
-            padding:       "14px 16px",
-            marginBottom:  16,
-            display:       "flex",
-            justifyContent:"space-between",
-            alignItems:    "center",
-            border:        "1px solid var(--border)",
-          }}>
-            <span style={{ fontSize:13, color:"var(--muted)", fontWeight:500 }}>
-              Amount
-            </span>
-            <span style={{ fontSize:18, fontWeight:800, color:"var(--text)", letterSpacing:"-0.5px" }}>
-              {fmt(amount, item)}
-            </span>
-          </div>
-        )}
+        {/* The planned amount or another one */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>How much did you pay?</div>
+          {hasPlan && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" style={choice(!paidOther)} onClick={() => setPaidOther(false)} aria-pressed={!paidOther}>
+              <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>The planned amount</div>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>{fmt(planned, item)}</div>
+            </button>
+            <button type="button" style={choice(paidOther)} onClick={() => setPaidOther(true)} aria-pressed={paidOther}>
+              <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>A different amount</div>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>{paidOther && typed > 0 ? `${typed}` : "Enter it"}</div>
+            </button>
+          </div>}
+          {other && (
+            <input type="number" min="0" step="0.01" inputMode="decimal" autoFocus value={otherText}
+              onChange={e => setOtherText(e.target.value)} placeholder={`Amount paid (${currency})`} aria-label="Amount paid"
+              style={{ width: "100%", marginTop: 10, background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8,
+                       padding: "11px 12px", color: "var(--text)", fontSize: 15, fontFamily: "inherit", boxSizing: "border-box" }} />
+          )}
+        </div>
 
         {/* Debt balance reduction info */}
         {isDebtPayment && debt && adjust && (
@@ -128,7 +106,7 @@ export default function ChecklistConfirmModal({
             color:        "#059669",
             fontWeight:   500,
           }}>
-            <Icon name="shield" size={13} style={{ marginRight:6, verticalAlign:"-2px" }} />This will add <strong>{fmt(amount, item)}</strong> to your Emergency Fund
+            <Icon name="shield" size={13} style={{ marginRight:6, verticalAlign:"-2px" }} />This will add <strong>{other ? (typed > 0 ? `${typed} ${currency}` : "the amount you enter") : fmt(planned, item)}</strong> to your Emergency Fund
           </div>
         )}
 
@@ -139,13 +117,13 @@ export default function ChecklistConfirmModal({
         {/* Buttons */}
         <div style={{ display:"flex", gap:10 }}>
           <button
-            disabled={other && !(typed > 0)}
-            onClick={() => onConfirm({ paid: other ? typed : null, adjust: !isDebtPayment || adjust })}
+            disabled={blocked}
+            onClick={() => onConfirm({ paid: other && typed > 0 ? typed : null, adjust: !isDebtPayment || adjust })}
             style={{
               flex:         1,
               background:   "var(--accent)",
               color:        "var(--accent-ink)",
-              opacity:      other && !(typed > 0) ? 0.5 : 1,
+              opacity:      blocked ? 0.5 : 1,
               border:       "none",
               padding:      "12px",
               borderRadius: 8,

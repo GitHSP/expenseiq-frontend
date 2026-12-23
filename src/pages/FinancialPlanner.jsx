@@ -269,13 +269,13 @@ export default function FinancialPlanner({
       return;
     }
 
-    // A card or loan payment asks how much was paid; a bill is just paid.
-    if (["debt_min", "debt_extra"].includes(item.category)) { setConfirmItem(item); return; }
-    await handleConfirm({ paid: null, item });
+    // Every payment asks how much was paid: the planned amount (ready to confirm) or another.
+    setConfirmItem(item);
   }
 
   // Paid: no expense is added here; the statement upload brings it in.
-  async function handleConfirm({ paid, adjust = true, item = confirmItem }) {
+  async function handleConfirm({ paid, adjust = true }) {
+    const item = confirmItem;
     setConfirmItem(null);
 
     try {
