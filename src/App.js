@@ -573,6 +573,7 @@ async function handleLogout() {
           badges={badges}
           darkMode={darkMode}
           onToggleDark={() => setDarkMode(p => !p)}
+          onLogout={handleLogout}
         />
       </div>
 

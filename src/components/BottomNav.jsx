@@ -49,7 +49,7 @@ function InstallRow() {
   );
 }
 
-export default function BottomNav({ view, setView, badges, darkMode, onToggleDark, items = NAV_ITEMS }) {
+export default function BottomNav({ view, setView, badges, darkMode, onToggleDark, onLogout, items = NAV_ITEMS }) {
   const [more, setMore] = useState(false);
   // The tapped item lights up at once; the page itself renders just after,
   // without holding up the tap (a big page can take a moment on a phone).
@@ -91,6 +91,13 @@ export default function BottomNav({ view, setView, badges, darkMode, onToggleDar
                 <Icon name={darkMode ? "moon" : "sun"} size={20} />
                 <span style={{ flex: 1 }}>Dark mode</span>
                 <span className={`theme-switch${darkMode ? " on" : ""}`} aria-hidden="true"><span /></span>
+              </button>
+            )}
+            {onLogout && (
+              <button className="bottom-sheet-item" style={{ color: "#e11d48" }}
+                onClick={() => { if (window.confirm("Log out of Glacier on this phone?")) { setMore(false); onLogout(); } }}>
+                <Icon name="logout" size={20} />
+                <span style={{ flex: 1 }}>Log out</span>
               </button>
             )}
           </div>

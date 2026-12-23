@@ -668,6 +668,7 @@ select.input option { background: var(--card); color: var(--text); }
   .bottom-sheet {
     width: 100%; background: var(--card); border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0; padding: 8px 8px calc(76px + env(safe-area-inset-bottom));
+    max-height: 90vh; max-height: 90dvh; overflow-y: auto;
   }
   .bottom-sheet-item {
     width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 12px;
