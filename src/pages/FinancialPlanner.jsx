@@ -124,10 +124,10 @@ export default function FinancialPlanner({
   const takePlan = d => { setCardStrategy(d.strategy || "avalanche"); setPlanInfo(d); };
   useEffect(() => { financialPlannerAPI.getUsagePlan().then(takePlan).catch(() => {}); }, [debts]);
   const [planBusy, setPlanBusy] = useState(false);
-  async function switchPlan(strategy, leftoverId) {
+  async function switchPlan(strategy, leftoverId, base) {
     setPlanBusy(true);
     try {
-      takePlan(await financialPlannerAPI.saveCardPlan({ strategy, ...(leftoverId ? { leftover_debt: leftoverId } : {}) }));
+      takePlan(await financialPlannerAPI.saveCardPlan({ strategy, ...(leftoverId ? { leftover_debt: leftoverId } : {}), ...(base !== undefined ? { double_base: base } : {}) }));
       onPlannerChanged();
     } catch (e) { showMsg(e.message || "Couldn't change the plan."); }
     finally { setPlanBusy(false); }
@@ -401,7 +401,7 @@ export default function FinancialPlanner({
               </div>
               <div style={{ fontSize:12, color:"var(--muted)", marginTop:2, lineHeight:1.4 }}>
                 {cardStrategy === "double"
-                  ? `Every card pays twice its bank minimum. What your card plan${planInfo?.this_month_target != null ? ` (${planInfo.this_month_target}% this month)` : ""} would have paid the cards beyond that goes to ${planInfo?.leftover_debt?.name || "the debt you pick"}. Other debts and EMIs keep their own payments.`
+                  ? `Every card pays twice its bank minimum${parseFloat(planInfo?.double_base) > 0 ? `, and at least ${whole(planInfo.double_base)}` : ""}. What your card plan${planInfo?.this_month_target != null ? ` (${planInfo.this_month_target}% this month)` : ""} would have paid the cards beyond that goes to ${planInfo?.leftover_debt?.name || "the debt you pick"}. Other debts and EMIs keep their own payments.`
                   : cardStrategy === "usage"
                   ? `Each card pays enough to keep all cards under ${planInfo?.this_month_target != null ? `${planInfo.this_month_target}%` : "this month's target"} of their limits; the rest goes to the highest interest.`
                   : "Every debt gets its minimum; cards over 90% come just under it; everything left over goes to the highest-interest debt."}
@@ -423,6 +423,17 @@ export default function FinancialPlanner({
                 {!planInfo?.leftover_debt && <option value="">Leftover to…</option>}
                 {planInfo.leftover_choices.map(d => <option key={d.id} value={d.id}>Leftover → {d.name}</option>)}
               </select>
+            )}
+            {cardStrategy === "double" && planInfo?.double_base !== undefined && (
+              <label style={{ display:"inline-flex", alignItems:"center", gap:6, fontSize:13, color:"var(--text)" }}>
+                At least
+                <input key={planInfo.double_base} type="number" inputMode="decimal" min={0} max={5000} disabled={planBusy}
+                  defaultValue={parseFloat(planInfo.double_base)}
+                  onBlur={e => { const v = e.target.value.trim(); if (v !== "" && parseFloat(v) !== parseFloat(planInfo.double_base)) switchPlan("double", undefined, v); }}
+                  onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                  style={{ width:80, padding:"7px 9px", borderRadius:8, border:"1px solid var(--border)", background:"var(--card)", color:"var(--text)", fontSize:13, fontFamily:"inherit" }} />
+                CAD per card
+              </label>
             )}
           </div>
         )}
@@ -526,7 +537,7 @@ export default function FinancialPlanner({
                 : cardStrategy === "usage"
                   ? "Cards: paid down to this month's usage target (see Limits). Other debts: highest interest first. Tap \"Pay first\" on up to 3 urgent debts."
                   : cardStrategy === "double"
-                  ? "Cards: twice their bank minimum. The rest of the card plan's budget goes to the debt picked above; EMIs keep their own payments."
+                  ? "Cards: twice their bank minimum, or the least per card you set above. The rest of the card plan's budget goes to the debt picked above; EMIs keep their own payments."
                   : "Highest interest first (saves the most). Tap \"Pay first\" on up to 3 urgent debts."}
             </div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>

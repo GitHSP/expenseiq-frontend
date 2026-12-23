@@ -46,7 +46,7 @@ const EXTRA = "#059669";
 const STRATEGIES = [
   ["avalanche", "Avalanche", "Extra goes to the highest interest first. Debt-free soonest, least interest."],
   ["usage", "Card usage", "Every card comes down step by step each month. Better for your credit score."],
-  ["double", "Double minimums", "Every card pays twice its bank minimum; the rest of the card plan's monthly budget goes to one loan you pick."],
+  ["double", "Double minimums", "Every card pays twice its bank minimum, with a least amount per card you can set in the Planner; the rest of the card plan's monthly budget goes to one loan you pick."],
 ];
 const addMonthsIso = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 
