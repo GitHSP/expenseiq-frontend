@@ -99,6 +99,51 @@ function Limit({ l, fmt, last }) {
   );
 }
 
+const PAID = { load: "PRESTO top-up", pass: "Monthly pass", fare: "Fare", refund: "Refund" };
+
+// What the uploaded statements show was paid: found again each time, nothing to add by hand.
+function Statements({ s, month: ym, fmt }) {
+  const chart = s.by_month.map(m => ({ name: day(`${m.month}-01`, { month: "short" }), Paid: n(m.total) }));
+  const parts = [["loads", "top-ups"], ["passes", "monthly pass"], ["fares", "fares"]].filter(([k]) => n(s[k]) > 0).map(([k, l]) => `${fmt(n(s[k]))} ${l}`);
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card-title">Paid for transit, from your statements</div>
+      {s.charges.length ? <>
+        <div style={{ fontSize: 22, fontWeight: 700, marginTop: 6 }}>{fmt(n(s.total))}</div>
+        <div style={muted}>{month(ym)}{parts.length > 0 && `: ${parts.join(", ")}`}</div>
+      </> : <div style={{ fontSize: 14, marginTop: 6 }}>Nothing on your statements for {month(ym)} yet.</div>}
+      {n(s.not_counted) > 0 && (
+        <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, fontSize: 13, lineHeight: 1.45, background: "var(--warn-bg)", border: "1px solid var(--warn-border)" }}>
+          {fmt(n(s.not_counted))} of this isn't in your expenses. Open Accounts → Review to count it.
+        </div>
+      )}
+      <div style={{ marginTop: 8 }}>
+        {s.charges.map(c => (
+          <div key={c.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "7px 0", borderTop: "1px solid var(--border)", fontSize: 13 }}>
+            <span>{PAID[c.what]}<span style={{ ...muted, display: "block" }}>{day(c.date)}, {c.account}{c.counted ? "" : " · not in your expenses"}</span></span>
+            <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{n(c.amount) < 0 ? `+${fmt(-n(c.amount))}` : fmt(n(c.amount))}</span>
+          </div>
+        ))}
+      </div>
+      {chart.length > 1 && <>
+        <div style={{ ...muted, fontWeight: 600, margin: "14px 0 6px" }}>Each month</div>
+        <ResponsiveContainer width="100%" height={150}>
+          <BarChart data={chart}>
+            <XAxis dataKey="name" interval={0} tick={{ fill: "var(--faint2)", fontSize: 10 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: "var(--faint2)", fontSize: 10 }} axisLine={false} tickLine={false} width={52} tickFormatter={v => fmt(v).replace(/\.\d+$/, "")} />
+            <Tooltip formatter={v => fmt(v)} contentStyle={TOOLTIP_STYLE} />
+            <Bar dataKey="Paid" fill="#0070f3" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </>}
+      <div style={{ ...muted, marginTop: 8 }}>
+        {s.up_to && `Your latest statement with a transit charge ends ${short(s.up_to)}. `}
+        {n(s.not_on_statement) > 0 && `${fmt(n(s.not_on_statement))} you loaded isn't on a statement yet.`}
+      </div>
+    </div>
+  );
+}
+
 export function TransitView({ data, fmt, onMonth = () => {}, onDelete = () => {} }) {
   const [open, setOpen] = useState(null);
   const { ttc, go, limit, ttc_only: only } = data;
@@ -111,8 +156,14 @@ export function TransitView({ data, fmt, onMonth = () => {}, onDelete = () => {}
           {data.months.map(m => <option key={m} value={m}>{month(m)}</option>)}
         </select>
       )}
+      {data.statements && <Statements s={data.statements} month={data.month} fmt={fmt} />}
+      {data.by_day.length === 0 ? (
+        <div className="card" style={{ ...muted, fontSize: 13, marginBottom: 16 }}>
+          Statements don't show the station, the time or free transfers. Add PRESTO screenshots for {month(data.month)} to see your trips and the free TTC ride limit.
+        </div>
+      ) : <>
       <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-title" style={{ marginBottom: 10 }}>{month(data.month)}</div>
+        <div className="card-title" style={{ marginBottom: 10 }}>Your trips in {month(data.month)}</div>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
           <Figure label="Spent on trips" value={fmt(n(data.spent))} sub={data.per_day && `${fmt(n(data.per_day))} per travel day`} />
           <Figure label="TTC" value={fmt(n(ttc.spent))} sub={`${ttc.paid} paid, ${ttc.free} free`} />
@@ -185,6 +236,7 @@ export function TransitView({ data, fmt, onMonth = () => {}, onDelete = () => {}
           ))}
         </div>
       </div>
+      </>}
     </>
   );
 }
@@ -278,7 +330,7 @@ export default function TransitTab({ fmt }) {
       {adding && <AddTrip busy={busy} onClose={() => setAdding(false)}
         onAdd={row => run(async () => { const r = await transitAPI.save([row]); setAdding(false); await saved(r.saved, row.date.slice(0, 7)); })} />}
       {!data ? !err && <div className="card" style={{ color: "var(--muted)", fontSize: 14 }}>Loading your trips...</div>
-        : data.by_day.length > 0 && <TransitView data={data} fmt={fmt} onMonth={load}
+        : (data.by_day.length > 0 || data.statements) && <TransitView data={data} fmt={fmt} onMonth={load}
           onDelete={r => window.confirm(`Delete the ${clock(r.time)} trip?`) && run(async () => { await transitAPI.remove(r.id); await load(data.month); })} />}
     </>
   );

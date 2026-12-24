@@ -143,7 +143,9 @@ export default function ReviewTab({ fmt, onChanged }) {
 
       {data.not_counted.length > 0 && (
         <Section icon="warning" title="Not counted anywhere" count={data.not_counted.length}
-          sub={'These were marked "Already recorded" when imported, but that entry was deleted later, so this money isn\'t counted.'}>
+          sub={[data.not_counted.some(t => t.why === "purchase") && "Some shop purchases were taken for transfers between your accounts because a card payment had the same amount.",
+            data.not_counted.some(t => t.why !== "purchase") && 'Some were marked "Already recorded" when imported, but that entry was deleted later.',
+            "This money isn't in your expenses."].filter(Boolean).join(" ")}>
           {data.not_counted.map(t => (
             <div key={t.id} style={{ borderTop: "1px solid var(--border2)", padding: "8px 0", display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
               <div>
