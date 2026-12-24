@@ -120,6 +120,18 @@ export default function Dashboard({
   const dayOfMonth   = isCurrent ? now.getDate() : daysInMonth;
   const monthLabel   = `${MONTHS[currentMonth]} ${currentYear}`;
 
+  // Pay for this month that hasn't arrived in Glacier yet, from the hours typed in
+  // the Planner. Shown apart: it's never added to the month's real income.
+  const viewYm = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
+  const [expectedPay, setExpectedPay] = useState(null);
+  useEffect(() => {
+    let live = true;
+    financialPlannerAPI.getExpectedIncome(viewYm).then(d => { if (live) setExpectedPay(d); }).catch(() => { if (live) setExpectedPay(null); });
+    return () => { live = false; };
+  }, [viewYm, refreshKey, incomes]);
+  const toCome      = expectedPay?.month === viewYm ? expectedPay.items : [];
+  const toComeTotal = toCome.length ? parseFloat(expectedPay.total) || 0 : 0;
+
   function shiftMonth(delta) {
     setView(({ month, year }) => {
       const d = new Date(year, month + delta, 1);
@@ -236,7 +248,9 @@ export default function Dashboard({
       label: "Income",
       icon:  "banknote",
       value: whole(totalIncome),
-      sub:   `${thisMonthInc.length} ${thisMonthInc.length === 1 ? "entry" : "entries"}`,
+      sub:   toCome.length
+        ? `${thisMonthInc.length ? `${thisMonthInc.length} received · ` : ""}${whole(toComeTotal)} expected`
+        : `${thisMonthInc.length} ${thisMonthInc.length === 1 ? "entry" : "entries"}`,
     },
     {
       id:    "balance",
@@ -502,7 +516,7 @@ export default function Dashboard({
               <div style={{ padding:"18px 20px", borderBottom:"1px solid var(--subtle2)", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                 <div>
                   <div style={{ fontWeight:800, fontSize:16, color:"var(--text)", letterSpacing:"-0.4px" }}>This Month's Income</div>
-                  <div style={{ fontSize:12, color:"var(--muted)", marginTop:2 }}>{thisMonthInc.length} entries · Total {fmt(totalIncome)}</div>
+                  <div style={{ fontSize:12, color:"var(--muted)", marginTop:2 }}>{thisMonthInc.length} entries · Total {fmt(totalIncome)}{toCome.length > 0 && ` · ${fmt(toComeTotal)} expected`}</div>
                 </div>
                 <div style={{ display:"flex", alignItems:"center", gap:8 }}>
                   {onBulkDeleteIncome && thisMonthInc.length > 1 && (
@@ -519,6 +533,30 @@ This can't be undone.`)
                   </button>
                 </div>
               </div>
+
+              {/* Pay that isn't in Glacier yet */}
+              {toCome.length > 0 && (
+                <div style={{ padding:"16px 20px", borderBottom:"1px solid var(--subtle2)" }}>
+                  <div style={{ fontSize:11, color:"var(--muted)", fontWeight:600, textTransform:"uppercase", letterSpacing:"0.5px", marginBottom:12 }}>Expected</div>
+                  {toCome.map((p, i) => (
+                    <div key={`${p.label}-${p.date}-${i}`} style={{ ...rowStyle, borderStyle:"dashed", borderColor:"var(--border)" }}>
+                      <CategoryIcon cat={INCOME_CATEGORIES.find(c => c.name === "Salary")} fallback="banknote" />
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontWeight:600, fontSize:13, color:"var(--text)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{p.label}</div>
+                        <div style={{ fontSize:11, color:"var(--faint2)", marginTop:1 }}>
+                          {p.date ? new Date(`${p.date}T12:00:00`).toLocaleDateString("en-US", { month:"short", day:"numeric" }) : "This month"}
+                          {" · "}{p.from_hours ? `${parseFloat(p.hours)} hours${p.all_entered ? "" : ", usual pay for the other week"}` : "usual pay"}
+                          {p.past ? " · not on a statement yet" : ""}
+                        </div>
+                      </div>
+                      <div style={{ fontWeight:700, fontSize:14, color:"var(--muted)", whiteSpace:"nowrap" }}>~{fmt(p.amount)}</div>
+                    </div>
+                  ))}
+                  <div style={{ fontSize:11, color:"var(--faint2)" }}>
+                    Not counted in your income yet. The real pay replaces it when you upload the statement.
+                  </div>
+                </div>
+              )}
 
               {/* By source */}
               <div style={{ padding:"16px 20px", borderBottom:"1px solid var(--subtle2)" }}>
@@ -539,7 +577,7 @@ This can't be undone.`)
                       </div>
                     );
                   })}
-                  {thisMonthInc.length === 0 && <div style={{ color:"var(--faint)", fontSize:13 }}>No income this month</div>}
+                  {thisMonthInc.length === 0 && <div style={{ color:"var(--faint)", fontSize:13 }}>{toCome.length > 0 ? "Nothing received yet" : "No income this month"}</div>}
                 </div>
               </div>
 
@@ -549,7 +587,7 @@ This can't be undone.`)
                 <TransactionList
                   items={[...thisMonthInc].sort((x, y) => String(y.date).localeCompare(String(x.date)))}
                   kind="income" fmt={fmt} onEdit={onEditIncome} onDelete={onDeleteIncome}
-                  empty={`No income in ${MONTHS[currentMonth]}`}
+                  empty={toCome.length > 0 ? "Nothing received yet" : `No income in ${MONTHS[currentMonth]}`}
                 />
                 {sharedInc.length > 0 && (
                   <>

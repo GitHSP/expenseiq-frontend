@@ -19,10 +19,11 @@ export default function ComingUp({ fmt, refreshKey, onOpenAccounts, onOpenPlanne
       sub: `${d.days === 0 ? "Today" : d.days === 1 ? "Tomorrow" : `In ${d.days} days`} · ${new Date(`${d.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${d.auto ? " · automatic" : ""}`,
       value: fmt(d.amount), tone: d.days <= 1 ? "var(--warn-text)" : undefined, onClick: onOpenPlanner,
     })),
-    // The balance on the statement date is what the credit bureaus see.
+    // The balance on the statement date is what gets reported. On top of the planned payments.
     ...(data.closing || []).map(c => ({
-      key: `close-${c.label}`, icon: "credit-card", label: `Pay ${fmt(c.to_target)} on ${c.label} before ${c.days === 0 ? "today's" : c.days === 1 ? "tomorrow's" : "its"} statement`,
-      sub: `Closes ${new Date(`${c.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${c.percent}% used · gets it under 30% for your credit score`,
+      key: `close-${c.label}`, icon: "credit-card", label: `${c.label}: pay ${fmt(c.to_target)} more by ${new Date(`${c.pay_by}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+      wrap: true,
+      sub: `Statement closes about ${new Date(`${c.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · likely ${c.likely_percent}% with planned payments and usual spending, ${c.own_target ? "your target is" : "aim for"} ${c.target}%`,
       tone: "var(--warn-text)", onClick: onOpenPlanner,
     })),
     // This month or next will likely end over the card target once usual spending is counted.
@@ -81,8 +82,8 @@ export default function ComingUp({ fmt, refreshKey, onOpenAccounts, onOpenPlanne
                 <Icon name={r.icon} size={15} />
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
-                <span style={{ display: "block", fontSize: 12, color: r.tone || "var(--muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sub}</span>
+                <span style={{ display: "block", fontSize: 14, fontWeight: 600, ...(r.wrap ? {} : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }) }}>{r.label}</span>
+                <span style={{ display: "block", fontSize: 12, color: r.tone || "var(--muted)", marginTop: 1, ...(r.wrap ? {} : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }) }}>{r.sub}</span>
               </span>
               {r.value && <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>{r.value}</span>}
             </Row>

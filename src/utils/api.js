@@ -560,6 +560,8 @@ export const financialPlannerAPI = {
   },
 
   // ── Hourly pay: planned, expected (from hours) and actual income ──
+  // A month's pay that isn't in Glacier as income yet ("2026-12").
+  getExpectedIncome: async (month) => handleResponse(await authFetch(`${FP_URL}/expected-income/?month=${month}`, { method: "GET", headers: getHeaders(true) })),
   getPayHours: async () => handleResponse(await authFetch(`${FP_URL}/pay-hours/`, { method: "GET", headers: getHeaders(true) })),
   savePayHours: async (data) => handleResponse(await authFetch(`${FP_URL}/pay-hours/`, {
     method: "PUT", headers: getHeaders(true), body: JSON.stringify(data),
