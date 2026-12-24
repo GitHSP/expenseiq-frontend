@@ -9,6 +9,7 @@ import ComingUp            from "../components/ComingUp";
 import TodayCard           from "../components/TodayCard";
 import AvailableBalance    from "../components/AvailableBalance";
 import CreditScoreCard     from "../components/CreditScoreCard";
+import { expectedNote, useExpectedPay } from "../components/ExpectedPay";
 import BeforePayday        from "../components/BeforePayday";
 import TodayMoney          from "../components/TodayMoney";
 import Icon, { CategoryIcon } from "../components/Icon";
@@ -123,14 +124,7 @@ export default function Dashboard({
   // Pay for this month that hasn't arrived in Glacier yet, from the hours typed in
   // the Planner. Shown apart: it's never added to the month's real income.
   const viewYm = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
-  const [expectedPay, setExpectedPay] = useState(null);
-  useEffect(() => {
-    let live = true;
-    financialPlannerAPI.getExpectedIncome(viewYm).then(d => { if (live) setExpectedPay(d); }).catch(() => { if (live) setExpectedPay(null); });
-    return () => { live = false; };
-  }, [viewYm, refreshKey, incomes]);
-  const toCome      = expectedPay?.month === viewYm ? expectedPay.items : [];
-  const toComeTotal = toCome.length ? parseFloat(expectedPay.total) || 0 : 0;
+  const { items: toCome, total: toComeTotal } = useExpectedPay(viewYm, `${refreshKey}-${incomes.length}`);
 
   function shiftMonth(delta) {
     setView(({ month, year }) => {
@@ -544,9 +538,7 @@ This can't be undone.`)
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ fontWeight:600, fontSize:13, color:"var(--text)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{p.label}</div>
                         <div style={{ fontSize:11, color:"var(--faint2)", marginTop:1 }}>
-                          {p.date ? new Date(`${p.date}T12:00:00`).toLocaleDateString("en-US", { month:"short", day:"numeric" }) : "This month"}
-                          {" · "}{p.from_hours ? `${parseFloat(p.hours)} hours${p.all_entered ? "" : ", usual pay for the other week"}` : "usual pay"}
-                          {p.past ? " · not on a statement yet" : ""}
+                          {expectedNote(p)}
                         </div>
                       </div>
                       <div style={{ fontWeight:700, fontSize:14, color:"var(--muted)", whiteSpace:"nowrap" }}>~{fmt(p.amount)}</div>

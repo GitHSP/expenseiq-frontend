@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import { accountsAPI } from "../utils/api";
+import { expectedNote, useExpectedPay } from "./ExpectedPay";
 
 // One month's deposits: what counts as income, and what's left out and why.
 // The user can put any of them right (backend expenses/income_review.py).
@@ -10,7 +11,7 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US",
 const num = v => parseFloat(v) || 0;
 const small = { padding: "6px 12px", fontSize: 13 };
 
-export default function IncomeReview({ fmt, month: asked = null, onChanged = () => {} }) {
+export default function IncomeReview({ fmt, hours = null, month: asked = null, onChanged = () => {} }) {
   const [month, setMonth] = useState(asked);
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);          // the deposit being marked as not income
@@ -29,6 +30,11 @@ export default function IncomeReview({ fmt, month: asked = null, onChanged = () 
       .catch(() => { if (live) setError("Couldn't load your income. Try again in a moment."); });
     return () => { live = false; };
   }, [month]);
+
+  // Hours changed: ask again. (The two change apart, so count the changes.)
+  const [asks, setAsks] = useState(0);
+  useEffect(() => { setAsks(n => n + 1); }, [data, hours]);
+  const expected = useExpectedPay(data?.month, asks);
 
   if (!data) {
     return <div className="card" style={{ fontSize: 13, color: error ? "#dc2626" : "var(--muted)" }}>{error || "Loading your income..."}</div>;
@@ -85,13 +91,32 @@ export default function IncomeReview({ fmt, month: asked = null, onChanged = () 
       <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>{fmt(num(data.total))}</div>
       <div style={{ fontSize: 13, color: "var(--muted2)", marginBottom: 8 }}>
         counted as income from {data.counted.length} deposit{data.counted.length === 1 ? "" : "s"}
+        {expected.items.length > 0 && <> · <strong style={{ color: "var(--text)" }}>{fmt(expected.total)}</strong> still expected</>}
       </div>
       <div aria-live="polite">
         {msg && <div style={{ fontSize: 13, color: "#059669", marginBottom: 8 }}>{msg}</div>}
         {error && <div style={{ fontSize: 13, color: "#dc2626", marginBottom: 8 }}>{error}</div>}
       </div>
 
-      {data.counted.length === 0 && (
+      {expected.items.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, padding: "8px 0" }}>Expected</div>
+          {expected.items.map((p, i) => (
+            <div key={`${p.label}-${p.date}-${i}`} style={{ borderTop: "1px dashed var(--border)", padding: "10px 0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+                <span style={{ minWidth: 0, fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{p.label}</span>
+                <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", color: "var(--muted)" }}>~{fmt(num(p.amount))}</span>
+              </div>
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 2 }}>{expectedNote(p)}</div>
+            </div>
+          ))}
+          <div style={{ fontSize: 12, color: "var(--muted2)" }}>
+            Not counted yet. Upload the month's statement and the real pay replaces it.
+          </div>
+        </div>
+      )}
+
+      {data.counted.length === 0 && expected.items.length === 0 && (
         <div style={{ fontSize: 13, color: "var(--muted)", padding: "8px 0" }}>No income found this month. Upload the month's statement to see it here.</div>
       )}
       {data.counted.map(r => {

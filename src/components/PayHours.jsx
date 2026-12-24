@@ -50,7 +50,7 @@ export default function PayHours({ fmt, showMsg, onChanged = () => {}, onOpenSet
   function months() {
     return <>
       <Months months={data.months} items={data.items} fmt={fmt} open={month} onOpen={m => setMonth(o => (o === m ? null : m))} />
-      {month && <div style={{ marginTop: 14 }}><IncomeReview fmt={fmt} month={month} onChanged={corrected} /></div>}
+      {month && <div style={{ marginTop: 14 }}><IncomeReview hours={data} fmt={fmt} month={month} onChanged={corrected} /></div>}
     </>;
   }
 
