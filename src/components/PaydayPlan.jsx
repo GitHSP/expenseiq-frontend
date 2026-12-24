@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon, { stripEmoji } from "./Icon";
 import ChecklistConfirmModal from "./ChecklistConfirmModal";
+import UpdateBalance from "./UpdateBalance";
 import { financialPlannerAPI } from "../utils/api";
 import { moneyUnit } from "../utils/money";
 
@@ -65,8 +66,9 @@ function Step({ title, total, children }) {
   );
 }
 
-export function PaydayPlanView({ data, fmt, onTick = () => {}, busy, msg, onOpenPlanner, startOpen = false }) {
+export function PaydayPlanView({ data, fmt, onTick = () => {}, busy, msg, onOpenPlanner, onBalance = () => {}, startOpen = false }) {
   const [open, setOpen] = useState(startOpen);
+  const [typing, setTyping] = useState(false);
   const known = data.balance_source !== "none";
   const safe = n(data.safe), keep = n(data.keep), left = n(data.left);
   const count = data.bills.length + data.savings.length + data.before_payday.length;
@@ -119,7 +121,7 @@ export function PaydayPlanView({ data, fmt, onTick = () => {}, busy, msg, onOpen
 
       {(data.stale || !known) && (
         <div style={{ fontSize: 12, color: "var(--warn-text)", marginTop: 10, lineHeight: 1.45 }}>
-          {known ? `This uses your bank statement of ${short(data.statement_date)}. ` : ""}Add your bank balance in Accounts to see what's safe to spend.
+          {known ? `This uses your bank statement of ${short(data.statement_date)}. ` : ""}Add your bank balance to see what's safe to spend.
         </div>
       )}
       {(data.hours_say || []).map((h, i) => (
@@ -128,6 +130,8 @@ export function PaydayPlanView({ data, fmt, onTick = () => {}, busy, msg, onOpen
           To use your hours, pick Expected in Planner → Income.
         </div>
       ))}
+
+      <UpdateBalance data={data} open={typing} setOpen={setTyping} onSaved={onBalance} />
 
       <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
         {count + data.late.length > 0 && (
@@ -184,7 +188,7 @@ export default function PaydayPlan({ fmt, refreshKey, onOpenPlanner, toggleCheck
 
   return (
     <>
-      <PaydayPlanView data={data} fmt={fmt} busy={busy} msg={msg} onOpenPlanner={onOpenPlanner}
+      <PaydayPlanView data={data} fmt={fmt} busy={busy} msg={msg} onBalance={onTicked} onOpenPlanner={onOpenPlanner}
         onTick={item => (item.is_completed ? toggle(item) : setConfirm(item))} />
       {confirm && (
         <ChecklistConfirmModal item={confirm} debt={debts.find(d => d.id === confirm.linked_debt)} currency={currency}

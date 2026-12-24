@@ -94,7 +94,7 @@ export default function ImportStatementModal({ onClose, onImported, formatAmount
       const data = await statementsAPI.preview(files);
       setPreview(data);
       setFlips(Object.fromEntries(data.files.map((f, i) => [i, f.suggest_flip])));
-      setAssign(Object.fromEntries(data.files.map((f, i) => [i, f.account_id ? { id: f.account_id } : { ...f.account_guess }])));
+      setAssign(Object.fromEntries(data.files.map((f, i) => [i, f.account_id ? { id: f.account_id, institution: f.account_guess.institution, last4: f.account_guess.last4 } : { ...f.account_guess }])));
       setEdits({});
       setStep("review");
     } catch (err) {
@@ -165,7 +165,7 @@ export default function ImportStatementModal({ onClose, onImported, formatAmount
       const statements = preview.files.map((f, i) => ({
         filename: f.filename, file_hash: f.file_hash,
         period_start: f.period_start, period_end: f.period_end, summary: f.summary,
-        account: assign[i]?.id ? { id: assign[i].id } : { ...assign[i], name: assign[i].name.trim() },
+        account: assign[i]?.id ? { id: assign[i].id, institution: assign[i].institution, last4: assign[i].last4 } : { ...assign[i], name: assign[i].name.trim() },
         transactions: rows.filter(r => r.file === i).map(r => {
           const moneyOut = (parseFloat(r.signed_amount) < 0) !== !!flips[r.file];
           const title = r.title.trim() || r.raw_description;

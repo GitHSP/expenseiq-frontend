@@ -135,7 +135,7 @@ export default function AvailableBalance({ fmt, refreshKey, onOpenAccounts }) {
   if (!data) return null;
   const counted = data.accounts.filter(a => a.available !== null);
   if (counted.length === 0) {
-    if (data.accounts.length === 0) return null;
+    if (data.accounts.length === 0 || !onOpenAccounts) return null;     // the payday plan has the box to type it in
     return (
       <button className="card" onClick={onOpenAccounts} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12,
         padding: "14px 16px", marginBottom: 20, textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: "var(--text)" }}>
@@ -154,7 +154,7 @@ export default function AvailableBalance({ fmt, refreshKey, onOpenAccounts }) {
         Available now
       </div>
       <button className="card" onClick={onOpenAccounts} style={{ width: "100%", padding: "14px 16px", marginBottom: 20, textAlign: "left",
-        cursor: "pointer", fontFamily: "inherit", color: "var(--text)", display: "block" }}>
+        cursor: onOpenAccounts ? "pointer" : "default", fontFamily: "inherit", color: "var(--text)", display: "block" }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <span style={{ fontSize: 26, fontWeight: 700, color: parseFloat(data.total_available) < 0 ? "var(--neg-text)" : "var(--text)" }}>
             {fmt(data.total_available)}
@@ -174,7 +174,7 @@ export default function AvailableBalance({ fmt, refreshKey, onOpenAccounts }) {
         )}
         {counted.filter(a => a.since_update).map(a => <SinceLine key={a.id} account={a} fmt={fmt} />)}
         <div style={{ fontSize: 12, marginTop: 6, color: stale ? "var(--warn-text)" : "var(--muted)" }}>
-          {stale ? `Balance ${updatedAgo(oldest)}. Tap to update it.` : updatedAgo(oldest)[0].toUpperCase() + updatedAgo(oldest).slice(1)}
+          {stale ? `Balance ${updatedAgo(oldest)}. ${onOpenAccounts ? "Tap to update it." : "Update it on your payday plan."}` : updatedAgo(oldest)[0].toUpperCase() + updatedAgo(oldest).slice(1)}
         </div>
       </button>
     </>

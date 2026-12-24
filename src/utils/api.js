@@ -341,6 +341,9 @@ export const accountsAPI = {
   })),
   list: async () => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/`, { headers: getHeaders(true) })),
   available: async () => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/available/`, { headers: getHeaders(true) })),
+  firstBalance: async (balance) => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/available/`, {
+    method: "POST", headers: getHeaders(true), body: JSON.stringify({ balance }),
+  })),
   update: async (id, changes) => handleResponse(await authFetch(`${BASE_URL}/statements/accounts/${id}/`, {
     method: "PATCH", headers: getHeaders(true), body: JSON.stringify(changes),
   })),
@@ -373,6 +376,7 @@ export const accountsAPI = {
   })),
   recurring: async () => handleResponse(await authFetch(`${BASE_URL}/statements/recurring/`, { headers: getHeaders(true) })),
   summary: async () => handleResponse(await authFetch(`${BASE_URL}/statements/summary/`, { headers: getHeaders(true) })),
+  year: async (year) => handleResponse(await authFetch(`${BASE_URL}/statements/year/${year ? `?year=${year}` : ""}`, { headers: getHeaders(true) })),
   breakdown: async (month) => handleResponse(await authFetch(
     `${BASE_URL}/statements/breakdown/${month ? `?month=${encodeURIComponent(month)}` : ""}`, { headers: getHeaders(true) })),
   cards: async (months = 6) => handleResponse(await authFetch(

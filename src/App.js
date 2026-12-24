@@ -390,7 +390,7 @@ async function handleLogout() {
             refreshKey={accountsKey}
             toggleChecklistItem={toggleChecklistItem}
             onTicked={() => setAccountsKey(k => k + 1)}
-            onOpenRules={() => setView("accounts")}
+            onOpenRules={can("accounts") ? () => setView("accounts") : undefined}
             onOpenPlanner={() => setView("payments")}
             onOpenDay={can("day") ? () => setView("day") : undefined}
             expenses={expenses}

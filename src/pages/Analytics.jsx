@@ -5,6 +5,7 @@ import {
 } from "recharts";
 import { CATEGORIES, MONTHS } from "../constants/categories";
 import { isSameMonth }         from "../utils/helpers";
+import YearTab from "../components/YearTab";
 import { monthShare, useSharing } from "../utils/sharing";
 import Icon, { CategoryIcon } from "../components/Icon";
 import YourPlan from "../components/YourPlan";
@@ -105,18 +106,19 @@ export default function Analytics({ refreshKey, expenses, incomes = [], formatAm
     <>
       <div style={{ marginBottom:28 }}>
         <div className="page-title">Analytics</div>
-        <div className="page-sub">{page === "plan" ? "When your debts are done, and how the cards get paid" : page === "insights" ? "Cash flow, interest, subscriptions and trends" : page === "cards" ? "What was bought on your credit cards" : "Where the money went. Tap a chart to see the transactions"}</div>
+        <div className="page-sub">{page === "plan" ? "When your debts are done, and how the cards get paid" : page === "insights" ? "Cash flow, interest, subscriptions and trends" : page === "year" ? "What came in, what went out and what you kept" : page === "cards" ? "What was bought on your credit cards" : "Where the money went. Tap a chart to see the transactions"}</div>
       </div>
 
-      <div style={{ display:"inline-flex", gap:4, marginBottom:20, background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding:4 }}>
-        {[["spending", "Spending"], ["cards", "Cards"], ["plan", "Debt plan"], ["insights", "Insights"]].map(([id, label]) => (
+      <div style={{ display:"inline-flex", flexWrap:"wrap", gap:4, marginBottom:20, background:"var(--card)", border:"1px solid var(--border)", borderRadius:10, padding:4 }}>
+        {[["spending", "Spending"], ["year", "Year"], ["cards", "Cards"], ["plan", "Debt plan"], ["insights", "Insights"]].map(([id, label]) => (
           <button key={id} onClick={() => setPage(id)} style={{
             background: page === id ? "var(--accent)" : "transparent", color: page === id ? "var(--accent-ink)" : "var(--muted)",
-            border:"none", borderRadius:7, padding:"7px 16px", fontWeight:600, fontSize:13, cursor:"pointer", fontFamily:"inherit",
+            border:"none", borderRadius:7, padding:"7px 13px", fontWeight:600, fontSize:13, cursor:"pointer", fontFamily:"inherit",
           }}>{label}</button>
         ))}
       </div>
 
+      {page === "year" && <YearTab refreshKey={refreshKey} fmt={fmt} />}
       {page === "cards" && <CardSpending fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
       {page === "plan" && <YourPlan formatAmount={formatAmount} getRate={getRate} currency={currency} />}
       {page === "insights" && <Insights refreshKey={refreshKey} fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
