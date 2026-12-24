@@ -145,6 +145,7 @@ export default function Dashboard({
   const { ym, monthInc, typedShared, sharedTotal, atShare, own: totalExpenses } =
     monthShare(sharing, incomes, currentMonth, currentYear, grossExpenses);
   const thisMonthInc   = monthInc.filter(i => !sharedBy(i));
+  const sharedInc      = monthInc.filter(i => sharedBy(i));      // listed under Income, not counted
   // Who paid what toward the shared bills, and the bills themselves.
   const monthShares = { ...(sharing.months[ym]?.shared_by || {}) };
   for (const i of typedShared) {
