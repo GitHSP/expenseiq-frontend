@@ -29,6 +29,7 @@ function SinceLine({ account, fmt }) {
       Estimated: {fmt(account.current_balance)} you typed
       {parseFloat(s.paid) > 0 && <> − {fmt(s.paid)} paid since ({names(paid)})</>}
       {parseFloat(s.received) > 0 && <> + {fmt(s.received)} received ({names(got)})</>}
+      {parseFloat(s.pay_total) > 0 && <> + {fmt(s.pay_total)} pay expected since ({names(s.pay.map(p => p.label))})</>}
     </div>
   );
 }

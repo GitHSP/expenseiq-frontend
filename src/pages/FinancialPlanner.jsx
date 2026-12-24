@@ -81,6 +81,7 @@ const labelStyle = {
 };
 
 export default function FinancialPlanner({
+  refreshKey,
   debts, recurring, emergencyFund, currentPlan, checklist, loaded,
   rolledOver,
   addDebt, updateDebt, deleteDebt, setDebtOrder,
@@ -736,7 +737,7 @@ export default function FinancialPlanner({
           TAB 2 — MONTHLY CHECKLIST
       ════════════════════════════════════ */}
       {activeTab === "cashflow" && (
-        <CashFlow fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} recurring={recurring} debts={debts} checklist={checklist}
+        <CashFlow refreshKey={refreshKey} fmt={v => fmt(Math.round(parseFloat(v) || 0)).replace(/\.00$/, "")} recurring={recurring} debts={debts} checklist={checklist}
           currency={currency} getRate={getRate} onPlannerChanged={onPlannerChanged} />
       )}
 

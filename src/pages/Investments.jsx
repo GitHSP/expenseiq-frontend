@@ -209,7 +209,7 @@ function NetWorth({ data, getRate, show, display }) {
   const noBalance = data.banks.filter(b => b.balance === null);
 
   const rows = [
-    { label: "Bank balances", value: banks, sub: `${data.banks.length - noBalance.length} accounts, from latest statements`, color: "var(--text)" },
+    { label: "Bank balances", value: banks, sub: `${data.banks.length - noBalance.length} accounts, your typed balance or latest statement`, color: "var(--text)" },
     { label: "Investments · Canada", value: other, sub: count(data.investments.filter(i => i.currency !== "INR").length, "item"), color: "var(--text)" },
     { label: "Investments · India", value: india, sub: count(data.investments.filter(i => i.currency === "INR").length, "item"), color: "var(--text)" },
     { label: "Debts", value: -debts, sub: count(data.debts.length, "debt"), color: "#e11d48" },
@@ -753,6 +753,7 @@ function InvestmentCard({ inv, recurring, onEdit, onDelete, onAddPayment, onDele
 // ── Page ──
 
 export default function Investments({
+  refreshKey,
   getRate = c => (c === "CAD" ? 1 : null), currency = "CAD", formatAmount, showToast = () => {}, recurring = [], canAurora = false, onPlannerChanged = () => {},
 }) {
   // An amount in `cur`, shown in the currency picked in the app: exact when
@@ -784,7 +785,7 @@ export default function Investments({
       setLoading(false);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshKey]);
 
   const refreshWorth = () => financialPlannerAPI.getNetWorth().then(setWorth).catch(() => {});
   const replace = inv => { setItems(list => list.map(i => (i.id === inv.id ? inv : i))); refreshWorth(); };

@@ -175,6 +175,9 @@ useEffect(() => {
     if (touches("add_income")) {
       reloadIncome({ silent: true });
     }
+    if (touches("update_bank_balance", "toggle_checklist_item", "set_pay_hours", "add_extra_payment")) {
+      setAccountsKey(k => k + 1);                       // the bank balance moved: every screen showing it asks again
+    }
     if (touches("resolve_review")) setReviewKey(k => k + 1);
     if (touches("add_rule", "resolve_review")) {          // rules can rename, recategorise or remove imported entries
       reloadExpenses({ silent: true });
@@ -434,6 +437,7 @@ async function handleLogout() {
       case "analytics":
         return (
           <Analytics
+            refreshKey={accountsKey}
             expenses={expenses}
             incomes={incomes}
             formatAmount={formatAmount}
@@ -444,6 +448,7 @@ async function handleLogout() {
       case "payments":
         return (
           <FinancialPlanner
+            refreshKey={accountsKey}
             onPlannerChanged={() => reloadPlanner({ silent: true })}
             currency={currency}
             getRate={getRate}
@@ -503,14 +508,14 @@ async function handleLogout() {
                          currency={currency} getRate={getRate} refreshKey={accountsKey}
                          onOpen={id => can(id) && setView(id)} />;
       case "day":
-        return <MyDay expenses={expenses} fmt={formatAmount} onOpenMoney={can("dashboard") ? () => setView("dashboard") : undefined}
+        return <MyDay refreshKey={accountsKey} expenses={expenses} fmt={formatAmount} onOpenMoney={can("dashboard") ? () => setView("dashboard") : undefined}
                       onOpenCitizen={can("citizen") ? () => setView("citizen") : undefined} />;
       case "citizen":
         return <Citizenship />;
       case "forecast":
-        return <Forecast />;
+        return <Forecast refreshKey={accountsKey} />;
       case "investments":
-        return <Investments getRate={getRate} currency={currency} formatAmount={formatAmount}
+        return <Investments refreshKey={accountsKey} getRate={getRate} currency={currency} formatAmount={formatAmount}
                             showToast={showToast} recurring={recurring} canAurora={can("aurora")}
                             onPlannerChanged={() => reloadPlanner({ silent: true })} />;
       case "profile":

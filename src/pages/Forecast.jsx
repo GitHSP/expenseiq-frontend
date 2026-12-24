@@ -290,7 +290,7 @@ function Period({ r, india, open, toggle }) {
   );
 }
 
-export default function Forecast() {
+export default function Forecast({ refreshKey }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [view, setView] = useState("months");
@@ -301,7 +301,7 @@ export default function Forecast() {
 
   useEffect(() => {
     financialPlannerAPI.getForecast().then(setData).catch(() => setError("Couldn't load the forecast. Try again in a moment."));
-  }, []);
+  }, [refreshKey]);
 
   if (error) return <div className="card" style={{ color: "var(--neg-text)", fontSize: 13 }}>{error}</div>;
   if (!data) return <div style={{ color: "var(--muted)", fontSize: 13 }}>Working out the next five years…</div>;

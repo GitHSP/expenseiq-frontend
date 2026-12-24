@@ -284,7 +284,7 @@ function CitizenCard({ onOpen }) {
   );
 }
 
-export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
+export default function MyDay({ refreshKey, expenses, fmt, onOpenMoney, onOpenCitizen }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("today");
@@ -368,7 +368,7 @@ export default function MyDay({ expenses, fmt, onOpenMoney, onOpenCitizen }) {
 
       <Section>Habits & money</Section>
       {data.smoke && <SmokeCard smoke={data.smoke} fmt={fmt} run={run} />}
-      <MoneyToday fmt={fmt} onOpen={onOpenMoney} />
+      <MoneyToday fmt={fmt} refreshKey={refreshKey} onOpen={onOpenMoney} />
       {onOpenCitizen && <CitizenCard onOpen={onOpenCitizen} />}
 
       <Goals goals={data.goals} run={run} />

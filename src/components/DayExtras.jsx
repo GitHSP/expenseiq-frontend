@@ -96,13 +96,13 @@ export function FocusBar({ run }) {
 }
 
 // ── Today's money: what's available and what's due today or tomorrow ──
-export function MoneyToday({ fmt, onOpen }) {
+export function MoneyToday({ fmt, refreshKey, onOpen }) {
   const [avail, setAvail] = useState(null);
   const [due, setDue] = useState([]);
   useEffect(() => {
     accountsAPI.available().then(setAvail).catch(() => {});
     financialPlannerAPI.getReminders().then(r => setDue((r.due || []).filter(d => d.days <= 1))).catch(() => {});
-  }, []);
+  }, [refreshKey]);
   const hasAvail = avail && avail.total_available !== null && avail.total_available !== undefined;
   if (!hasAvail && !due.length) return null;
   return (

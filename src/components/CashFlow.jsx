@@ -21,7 +21,7 @@ const fieldStyle = {
   fontSize: 13, color: "var(--text)", fontFamily: "inherit", boxSizing: "border-box",
 };
 
-export default function CashFlow({ fmt, recurring, debts, checklist, currency = "CAD", getRate = c => (c === "CAD" ? 1 : null), onPlannerChanged = () => {} }) {
+export default function CashFlow({ fmt, refreshKey, recurring, debts, checklist, currency = "CAD", getRate = c => (c === "CAD" ? 1 : null), onPlannerChanged = () => {} }) {
   const rate = currency === "CAD" ? 1 : (getRate(currency) || 1);
   const [days, setDays] = useState(60);           // 30 / 60 / 90, or "dates" for a range
   const [from, setFrom] = useState(() => plusDays(0));
@@ -48,7 +48,7 @@ export default function CashFlow({ fmt, recurring, debts, checklist, currency = 
         .catch(() => { if (live) setError("Couldn't load your cash flow. Try again in a moment."); });
     }, 300);
     return () => { live = false; clearTimeout(timer); };
-  }, [days, from, to, custom, rangeOk, balance, keep, rate, recurring, debts, checklist]);
+  }, [days, from, to, custom, rangeOk, balance, keep, rate, recurring, debts, checklist, refreshKey]);
 
   const points = useMemo(() => {
     if (!data) return [];

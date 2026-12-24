@@ -34,7 +34,7 @@ const tdStyle = {
   borderBottom:"1px solid var(--subtle2)", verticalAlign:"middle",
 };
 
-export default function Analytics({ expenses, incomes = [], formatAmount, getRate, currency }) {
+export default function Analytics({ refreshKey, expenses, incomes = [], formatAmount, getRate, currency }) {
   const now          = new Date();
   const currentMonth = now.getMonth();
   const currentYear  = now.getFullYear();
@@ -119,7 +119,7 @@ export default function Analytics({ expenses, incomes = [], formatAmount, getRat
 
       {page === "cards" && <CardSpending fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
       {page === "plan" && <YourPlan formatAmount={formatAmount} getRate={getRate} currency={currency} />}
-      {page === "insights" && <Insights fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
+      {page === "insights" && <Insights refreshKey={refreshKey} fmt={v => (formatAmount ? formatAmount(parseFloat(v) || 0) : `$${(parseFloat(v) || 0).toFixed(2)}`)} />}
       {page === "spending" && <>
       {/* ── This month against last month ── */}
       {(() => {

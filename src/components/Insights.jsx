@@ -207,10 +207,10 @@ function Habit({ r, fmt }) {
   );
 }
 
-export default function Insights({ fmt }) {
+export default function Insights({ fmt, refreshKey }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
-  useEffect(() => { financialPlannerAPI.getInsights().then(setData).catch(e => setErr(e.message || "Couldn't load insights.")); }, []);
+  useEffect(() => { financialPlannerAPI.getInsights().then(setData).catch(e => setErr(e.message || "Couldn't load insights.")); }, [refreshKey]);
   if (err) return <div style={{ color: "var(--neg-text)" }}>{err}</div>;
   if (!data) return <div style={{ color: "var(--muted)", padding: 20 }}>Working it out...</div>;
   return (
