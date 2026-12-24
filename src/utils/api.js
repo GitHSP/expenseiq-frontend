@@ -396,6 +396,24 @@ const FP_URL = `${BASE_URL}/fp`;
 const day = async (path, method = "GET", body) => handleResponse(await authFetch(`${FP_URL}/day/${path}`, {
   method, headers: getHeaders(true), ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 }));
+// PRESTO trips (Analytics → Transit): read screenshots, check the days, save.
+const transit = async (path = "", method = "GET", body) => handleResponse(await authFetch(`${BASE_URL}/transit/${path}`, {
+  method, headers: getHeaders(true), ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+}));
+export const transitAPI = {
+  month: m => transit(m ? `?month=${encodeURIComponent(m)}` : ""),
+  read: async (files) => {
+    const body = new FormData();
+    files.forEach(f => body.append("files", f));
+    const token = getToken();
+    return handleResponse(await authFetch(`${BASE_URL}/transit/read/`, {
+      method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body,
+    }));
+  },
+  arrange: shots => transit("arrange/", "POST", { shots }),
+  save: rows => transit("", "POST", { rows }),
+  remove: id => transit(`${id}/`, "DELETE"),
+};
 // Documents (encrypted on the server): list, upload, open, delete.
 export const documentsAPI = {
   list: async (filter = {}) => {

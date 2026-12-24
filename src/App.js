@@ -439,6 +439,7 @@ async function handleLogout() {
       case "analytics":
         return (
           <Analytics
+            canTransit={can("aurora")}
             refreshKey={accountsKey}
             expenses={expenses}
             incomes={incomes}
