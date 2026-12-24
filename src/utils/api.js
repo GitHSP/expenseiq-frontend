@@ -665,7 +665,7 @@ export const financialPlannerAPI = {
   removeExtraPaid: async (id) => handleResponse(await authFetch(`${FP_URL}/extra-paid/${id}/`, {
     method: "DELETE", headers: getHeaders(true),
   })),
-  getBeforePayday: async () => handleResponse(await authFetch(`${FP_URL}/before-payday/`, { headers: getHeaders(true) })),
+  getPaydayPlan: async () => handleResponse(await authFetch(`${FP_URL}/payday-plan/`, { headers: getHeaders(true) })),
   getCredit: async () => handleResponse(await authFetch(`${FP_URL}/credit/`, { headers: getHeaders(true) })),
   addCredit: async (body) => handleResponse(await authFetch(`${FP_URL}/credit/`, {
     method: "POST", headers: getHeaders(true), body: JSON.stringify(body),

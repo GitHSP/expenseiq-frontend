@@ -10,7 +10,7 @@ import TodayCard           from "../components/TodayCard";
 import AvailableBalance    from "../components/AvailableBalance";
 import CreditScoreCard     from "../components/CreditScoreCard";
 import { expectedNote, useExpectedPay } from "../components/ExpectedPay";
-import BeforePayday        from "../components/BeforePayday";
+import PaydayPlan          from "../components/PaydayPlan";
 import TodayMoney          from "../components/TodayMoney";
 import Icon, { CategoryIcon } from "../components/Icon";
 import { CATEGORIES, MONTHS } from "../constants/categories";
@@ -98,7 +98,7 @@ export default function Dashboard({
   incomes, onEditIncome, onDeleteIncome, onAddIncome, onBulkDeleteIncome,
   currency, rates, getRate, formatAmount,
   getLastUpdatedText, ratesLoading, ratesError, refreshRates,
-  debts, refreshKey, onOpenRules, onOpenPlanner, onOpenDay,
+  debts, toggleChecklistItem, onTicked, refreshKey, onOpenRules, onOpenPlanner, onOpenDay,
 }) {
   const now = new Date();
   // Roommates' shares of rent and bills (Accounts → Rules, "pays their share
@@ -277,7 +277,9 @@ export default function Dashboard({
 
       {/* ── Right now first: safe to spend, a below-zero warning, full cards, then what's due ── */}
       {isCurrent && <TodayMoney fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
-      {isCurrent && <BeforePayday fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} />}
+      {isCurrent && <PaydayPlan fmt={fmt} refreshKey={refreshKey} onOpenPlanner={onOpenPlanner} debts={debts}
+                                toggleChecklistItem={toggleChecklistItem} onTicked={onTicked}
+                                currency={currency} getRate={getRate} formatAmount={formatAmount} />}
       {isCurrent && <ComingUp fmt={fmt} refreshKey={refreshKey} onOpenAccounts={onOpenRules} onOpenPlanner={onOpenPlanner} />}
 
       {/* ── The answer: what's left this month, as one big number ── */}
