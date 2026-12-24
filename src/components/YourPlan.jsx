@@ -67,13 +67,17 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   // How the Planner pays the cards (on the account, not this device).
   const [strategy, setStrategy] = useState(null);
   const [strategyErr, setStrategyErr] = useState("");
+  const [planKey, setPlanKey] = useState(0);
   const [leftover, setLeftover] = useState({ debt: null, choices: [] });   // double minimums: where the rest goes
   const takeStrategy = d => { setStrategy(d.strategy || "avalanche"); setLeftover({ debt: d.leftover_debt, choices: d.leftover_choices || [] }); };
   useEffect(() => { financialPlannerAPI.getUsagePlan().then(takeStrategy).catch(() => {}); }, []);
   async function chooseStrategy(mode, leftoverId) {
     if (mode === strategy && leftoverId === undefined) return;
     setStrategyErr("");
-    try { takeStrategy(await financialPlannerAPI.saveCardPlan({ strategy: mode, ...(leftoverId ? { leftover_debt: leftoverId } : {}) })); }
+    try {
+      takeStrategy(await financialPlannerAPI.saveCardPlan({ strategy: mode, ...(leftoverId ? { leftover_debt: leftoverId } : {}) }));
+      setPlanKey(k => k + 1);                       // the plan below follows it
+    }
     catch (e) { setStrategyErr(e.message || "Couldn't change it."); }
   }
   const [payDownCad, setPayDownCad] = useState(() => load("glacier_plan_paydown") || "");
@@ -112,7 +116,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
         .catch(() => { if (live) { setError("Couldn't load your plan. Try again in a moment."); setUpdating(false); } });
     }, 250);
     return () => { live = false; clearTimeout(timer); };
-  }, [years, debtIds, whatifExtraCad, whatifLumpCad]);
+  }, [years, debtIds, whatifExtraCad, whatifLumpCad, planKey]);
 
   if (error && !plan) return <div className="card" style={{ color: "#dc2626", fontSize: 13 }}>{error}</div>;
   if (!plan) return <div className="card" style={{ color: "var(--muted2)", fontSize: 13 }}>Working out your plan...</div>;
@@ -150,6 +154,12 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
   const payDownGoal = num(payDownCad);
   const payDownMonth = payDownGoal > 0 ? (s.balances || []).findIndex(b => chosenTotal - b >= payDownGoal) + 1 : 0;
   const usageMode = strategy === "usage";
+  // On double minimums the Planner tab shows the Planner's own payments: a card's doubling isn't "extra".
+  const double = view === "planner" ? plan.double : null;
+  const partOf = d => double?.parts?.[d.id] || { minimum: d.minimum, doubling: 0, extra: d.extra };
+  const totalDoubling = rows.reduce((t, d) => t + partOf(d).doubling, 0);
+  const cardMin = d => `${fmt(d.minimum)} min`;
+  const isDouble = d => Math.abs(partOf(d).doubling - partOf(d).minimum) < 0.01;
   // On the usage plan the card usage months come from the Planner's own card plan (as the Debt plan and Aurora).
   const fromPlanner = usageMode && !!plan.planner_utilization;
   const choice = on => ({
@@ -222,9 +232,25 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginTop: 14 }}>
               <Tile label="Pay a month" value={fmt(totalPayment)} strong />
               <Tile label="Minimums" value={fmt(totalMinimum)} />
-              <Tile label="Extra" value={fmt(totalExtra)} color={totalExtra >= 1 ? EXTRA : undefined} />
+              {double ? <Tile label="Doubling cards" value={fmt(totalDoubling)} />
+                      : <Tile label="Extra" value={fmt(totalExtra)} color={totalExtra >= 1 ? EXTRA : undefined} />}
             </div>
-            {!usageMode && extraTo.length > 0 && (
+            {double && (
+              <div style={{ fontSize: 14, color: "var(--text)", marginTop: 12, lineHeight: 1.5 }}>
+                Every card pays double its minimum{double.base > 0 ? `, at least ${fmt(double.base)}` : ""}.{" "}
+                {extraTo.length > 0
+                  ? <>The leftover goes to {extraTo.map((d, i) => (
+                      <span key={d.id}>{i > 0 ? ", then " : ""}<strong>{d.name}</strong> (<strong style={{ color: EXTRA }}>{fmt(d.extra)}</strong>)</span>
+                    ))}.</>
+                  : double.leftover_to ? `Nothing is left over for ${double.leftover_to} next month.` : null}
+              </div>
+            )}
+            {!double && plan.double && (
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginTop: 10, lineHeight: 1.5 }}>
+                This is what your goal would take, paying the highest interest first. Your Planner is on double minimums.
+              </div>
+            )}
+            {!usageMode && !double && extraTo.length > 0 && (
               <div style={{ fontSize: 14, color: "var(--text)", marginTop: 12, lineHeight: 1.5 }}>
                 Put the extra on {extraTo.map((d, i) => (
                   <span key={d.id}>{i > 0 ? ", then " : ""}<strong>{d.name}</strong> (<strong style={{ color: EXTRA }}>{fmt(d.extra)}</strong>)</span>
@@ -238,11 +264,17 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
             )}
           </div>
 
+          <Details title="Compare plans" sub="Just a look: your plan stays the same">
+            <ComparePlans key={`${planKey}-${debtIds}`} debts={debtIds} fmt={fmt} />
+          </Details>
+
           {/* Each debt (the card usage plan has its own list) */}
           {!usageMode && (
             <div className="card" style={dim}>
               <div className="card-title" style={{ marginBottom: 2 }}>What to pay on each debt</div>
-              <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>Next month. When one finishes, its payment moves to the next.</div>
+              <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>
+                {double ? "Next month, the same as your Planner. Payments change as debts finish." : "Next month. When one finishes, its payment moves to the next."}
+              </div>
               {rows.map(d => (
                 <div key={d.id} style={{ padding: "10px 0", borderTop: "1px solid var(--subtle2)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
@@ -252,7 +284,9 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 12, color: "var(--muted2)", marginTop: 2 }}>
                     <span>{fmt(d.balance)} at {d.rate}%{d.months ? ` · done ${monthYear(d.date)}` : ""}</span>
                     <span style={{ whiteSpace: "nowrap" }}>
-                      {fmt(d.minimum)} min{d.extra >= 1 && <strong style={{ color: EXTRA }}> + {fmt(d.extra)} extra</strong>}
+                      {partOf(d).doubling >= 0.01
+                        ? (isDouble(d) ? `double the ${cardMin(d)}` : `${cardMin(d)} + ${fmt(partOf(d).doubling)}`)
+                        : cardMin(d)}{d.extra >= 1 && <strong style={{ color: EXTRA }}> + {fmt(d.extra)} extra</strong>}
                     </span>
                   </div>
                 </div>
@@ -276,7 +310,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
                     {payDownGoal > chosenTotal ? "More than you owe" : payDownMonth > 0 ? monthYear(addMonthsIso(payDownMonth)) : "Not reached"}
                   </div>
                   <div style={{ fontSize: 13, color: "var(--muted2)", marginTop: 2 }}>
-                    {payDownMonth > 0 ? `${duration(payDownMonth)}, paying ${fmt(totalPayment)} a month (${fmt(totalExtra)} above the minimums).`
+                    {payDownMonth > 0 ? `${duration(payDownMonth)}, paying ${fmt(totalPayment)} a month (${fmt(totalExtra + totalDoubling)} above the minimums).`
                                       : `You owe ${fmt(chosenTotal)} on these debts.`}
                   </div>
                 </div>
@@ -289,6 +323,7 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
               <div style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 6 }}>
                 The amount to pay down and when you'd get there. Under 30% is the common credit score guideline.
                 {fromPlanner ? " The months follow your card usage plan, the same as the Debt plan and Aurora."
+                             : double ? " The months follow your double minimums plan."
                              : " The months are an estimate paying highest interest first."}
                 {noLimit > 0 && " Cards without a limit in the Planner aren't included."}
               </div>
@@ -320,7 +355,8 @@ export default function YourPlan({ formatAmount, getRate = c => (c === "CAD" ? 1
           </Details>
 
           <Details title="Where the money comes from" sub="Pay, bills and what's left over">
-            <Projection title="With your Planner" s={plan.scenarios.planner} fmt={fmt} rows={[
+            <Projection title="With your Planner" s={plan.scenarios.planner} fmt={fmt} note={plan.double && plan.scenarios.planner.months
+              ? `Done by ${monthYear(plan.scenarios.planner.date)} on double minimums, which may not use all of this.` : undefined} rows={[
               { label: "Pay", sign: 1, amount: basis.planner_pay, items: basis.breakdown.pay },
               { label: "Recurring bills", sign: -1, amount: basis.planner_bills, items: basis.breakdown.bills },
               ...(num(basis.planner_savings) > 0 ? [{ label: "Emergency fund", sign: -1, amount: basis.planner_savings }] : []),
@@ -368,6 +404,47 @@ function Details({ title, sub, children }) {
         <Icon name={open ? "chevron-up" : "chevron-down"} size={16} style={{ flexShrink: 0 }} />
       </button>
       {open && <div style={{ padding: "0 16px 14px" }}>{children}</div>}
+    </div>
+  );
+}
+
+// Each way of paying the cards, side by side. Loaded when opened; nothing is switched.
+function ComparePlans({ debts, fmt }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    financialPlannerAPI.comparePlans(debts).then(d => { if (live) setData(d); }).catch(() => { if (live) setError(true); });
+    return () => { live = false; };
+  }, [debts]);
+  if (error) return <div style={{ fontSize: 13, color: "#dc2626" }}>Couldn't compare the plans. Close this and open it again.</div>;
+  if (!data) return <div style={{ fontSize: 13, color: "var(--muted2)" }}>Working through every month of each plan...</div>;
+  const soonest = Math.min(...data.plans.filter(p => p.months).map(p => p.months));
+  const line = { display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, marginTop: 5, color: "var(--muted2)" };
+  const value = { color: "var(--text)", fontWeight: 600, whiteSpace: "nowrap" };
+  return (
+    <div>
+      {data.plans.map(p => (
+        <div key={p.id} style={{ border: `1px solid ${p.current ? "var(--accent)" : "var(--border)"}`, borderRadius: 10, padding: "12px 14px", marginBottom: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{(STRATEGIES.find(s => s[0] === p.id) || [])[1]}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: p.current ? "var(--accent-text)" : EXTRA }}>
+              {[p.current && "Your plan now", p.months && p.months === soonest && "Soonest"].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: p.months ? "var(--text)" : "#dc2626", marginTop: 2 }}>
+            {p.months ? monthYear(p.date) : "Not reached"}
+          </div>
+          <div style={line}><span>Interest still to pay</span><span style={value}>{p.months ? fmt(p.interest) : "—"}</span></div>
+          <div style={line}><span>To debts next month</span><span style={value}>{fmt(p.payment)}</span></div>
+          {p.unused >= 1 && <div style={line}><span>Left unplanned next month</span><span style={value}>{fmt(p.unused)}</span></div>}
+        </div>
+      ))}
+      <div style={{ fontSize: 12, color: "var(--muted2)", lineHeight: 1.5 }}>
+        Every plan starts next month. Worked out from your Planner, month by month, with no new card spending.
+        {data.current !== "double" && " It can differ a little from the estimate above."}
+        {" "}To switch, use "How to pay the cards" at the top.
+      </div>
     </div>
   );
 }
@@ -450,7 +527,7 @@ function UsageRow({ name, percent, hits, targets, fmt, strong }) {
   );
 }
 
-function Projection({ title, s, fmt, rows }) {
+function Projection({ title, s, fmt, rows, note }) {
   const [open, setOpen] = useState(null);
   const left = rows.reduce((t, r) => t + r.sign * num(r.amount), 0);
   const line = { display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, padding: "9px 0" };
@@ -491,7 +568,7 @@ function Projection({ title, s, fmt, rows }) {
         </div>
       </div>
       <div style={{ fontSize: 12, color: "var(--muted2)", lineHeight: 1.5 }}>
-        {s.months ? `Done by ${monthYear(s.date)} if it all goes to the debts you chose.` : "Not enough to pay the debts off this way."}
+        {note || (s.months ? `Done by ${monthYear(s.date)} if it all goes to the debts you chose.` : "Not enough to pay the debts off this way.")}
       </div>
     </div>
   );

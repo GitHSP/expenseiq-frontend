@@ -736,6 +736,7 @@ export const financialPlannerAPI = {
     const res = await authFetch(`${FP_URL}/outlook/?${q}`, { method: "GET", headers: getHeaders(true) });
     return handleResponse(res);
   },
+  comparePlans: async (debts) => handleResponse(await authFetch(`${FP_URL}/compare-plans/${debts ? `?debts=${debts}` : ""}`, { headers: getHeaders(true) })),
   getFunds:   async () => handleResponse(await authFetch(`${FP_URL}/funds/`, { headers: getHeaders(true) })),
   addFund:    async (data) => handleResponse(await authFetch(`${FP_URL}/funds/`, { method: "POST", headers: getHeaders(true), body: JSON.stringify(data) })),
   updateFund: async (id, data) => handleResponse(await authFetch(`${FP_URL}/funds/${id}/`, { method: "PATCH", headers: getHeaders(true), body: JSON.stringify(data) })),
