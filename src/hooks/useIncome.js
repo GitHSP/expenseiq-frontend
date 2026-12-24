@@ -34,7 +34,7 @@ export function useIncome(userId) {
     } catch (err) {
       setError(err.message);
       console.error("Failed to load income:", err);
-      setIncomes([]);
+      if (!silent) setIncomes([]);           // a quiet refresh that fails keeps what's there
     } finally {
       setLoaded(true);
       setLoadedFor(userRef.current);

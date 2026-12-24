@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { transitAPI } from "../utils/api";
 import Icon from "./Icon";
 
-// Analytics → Transit: PRESTO trips, read from screenshots of the card's activity.
+// Analytics → Transit: what the statements paid for transit, plus any trips saved one by one.
 // Trips are detail only: expenses already count the card's top-ups.
 
 const TOOLTIP_STYLE = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 };
-const BATCH = 4;                                     // screenshots per request, as on the server
 const n = v => parseFloat(v) || 0;
 const muted = { fontSize: 12, color: "var(--muted)", lineHeight: 1.45 };
 const day = (iso, o = { weekday: "short", month: "short", day: "numeric" }) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", o);
@@ -32,46 +31,13 @@ function Figure({ label, value, sub }) {
 function Trip({ r, fmt, children }) {
   const free = r.kind === "ride" && n(r.amount) === 0;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid var(--border)", fontSize: 13, opacity: r.already ? 0.55 : 1 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid var(--border)", fontSize: 13 }}>
       <span style={{ width: 68, flexShrink: 0, color: "var(--muted)" }}>{clock(r.time)}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>{what(r)}<span style={{ ...muted, display: "block", overflowWrap: "anywhere" }}>{r.place}{r.already ? " · already saved" : ""}</span></span>
+      <span style={{ flex: 1, minWidth: 0 }}>{what(r)}<span style={{ ...muted, display: "block", overflowWrap: "anywhere" }}>{r.place}</span></span>
       <span style={{ fontWeight: 600, whiteSpace: "nowrap", color: free ? "var(--pos-text)" : "var(--text)" }}>
         {free ? "Free" : r.kind === "tap_off" && !n(r.amount) ? "" : n(r.amount) < 0 ? `+${fmt(-n(r.amount))}` : fmt(n(r.amount))}
       </span>
       {children}
-    </div>
-  );
-}
-
-// What the screenshots showed, to check before anything is saved.
-export function TransitCheck({ days, fmt, busy, err, onDate, onSave, onCancel }) {
-  const fresh = days.reduce((s, d) => s + d.rows.filter(r => !r.already).length, 0);
-  const missing = days.some(d => !d.date);
-  const doubtful = days.filter(d => d.check).length;
-  return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <div className="card-title">Check these trips</div>
-      <div style={{ ...muted, margin: "2px 0 12px" }}>
-        {days.length === 0 ? "No trips were found. Use screenshots of the Activity tab in the PRESTO app."
-          : `${count(fresh, "new line")} found. Nothing is saved yet.${doubtful ? " The highlighted ones had no date showing, so please set it." : ""}`}
-      </div>
-      {days.map((d, i) => (
-        <div key={i} style={{ marginBottom: 12, ...(d.check ? { padding: "10px 12px", borderRadius: 10, background: "var(--warn-bg)", border: "1px solid var(--warn-border)" } : {}) }}>
-          {d.check ? (
-            <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-              {d.date ? "Is this the right day?" : "Which day was this?"}
-              <input type="date" value={d.date || ""} onChange={e => onDate(i, e.target.value)} style={field} />
-            </label>
-          ) : <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{day(d.date)}</div>}
-          {d.rows.map((r, k) => <Trip key={k} r={r} fmt={fmt} />)}
-        </div>
-      ))}
-      {err && <div role="alert" style={{ fontSize: 13, color: "var(--neg-text)", marginBottom: 8 }}>{err}</div>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {fresh > 0 && <button className="btn-primary" disabled={busy || missing} onClick={onSave}>
-          {busy ? "Saving..." : missing ? "Set the missing dates first" : `Save ${count(fresh, "line")}`}</button>}
-        <button className="btn-secondary" disabled={busy} onClick={onCancel}>{fresh > 0 ? "Cancel" : "Close"}</button>
-      </div>
     </div>
   );
 }
@@ -159,7 +125,7 @@ export function TransitView({ data, fmt, onMonth = () => {}, onDelete = () => {}
       {data.statements && <Statements s={data.statements} month={data.month} fmt={fmt} />}
       {data.by_day.length === 0 ? (
         <div className="card" style={{ ...muted, fontSize: 13, marginBottom: 16 }}>
-          Statements don't show the station, the time or free transfers. Add PRESTO screenshots for {month(data.month)} to see your trips and the free TTC ride limit.
+          Statements show what you paid, not each trip, so the free TTC ride count isn't shown for {month(data.month)}.
         </div>
       ) : <>
       <div className="card" style={{ marginBottom: 16 }}>
@@ -241,7 +207,7 @@ export function TransitView({ data, fmt, onMonth = () => {}, onDelete = () => {}
   );
 }
 
-// A trip the screenshots missed.
+// One trip, typed in.
 function AddTrip({ busy, onAdd, onClose }) {
   const [f, setF] = useState({ date: "", time: "", type: "ttc", amount: "3.30" });
   const set = k => e => setF(p => ({ ...p, [k]: e.target.value }));
@@ -271,59 +237,26 @@ function AddTrip({ busy, onAdd, onClose }) {
 
 export default function TransitTab({ fmt }) {
   const [data, setData] = useState(null);
-  const [days, setDays] = useState(null);            // the trips being checked
-  const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
-  const pick = useRef(null);
 
   const load = useCallback(m => transitAPI.month(m).then(setData).catch(() => setErr("Couldn't load your trips. Try again in a minute.")), []);
   useEffect(() => { load(); }, [load]);
-
-  async function read(list) {
-    const files = Array.from(list || []);
-    if (!files.length) return;
-    setErr(""); setNote(""); setAdding(false);
-    try {
-      const shots = [];
-      for (let i = 0; i < files.length; i += BATCH) {
-        setProgress(`Reading ${i + 1} to ${Math.min(i + BATCH, files.length)} of ${files.length}...`);
-        shots.push(...(await transitAPI.read(files.slice(i, i + BATCH))).shots);
-      }
-      setDays((await transitAPI.arrange(shots)).days);
-    } catch (e) { setErr(e.message || "Couldn't read those screenshots."); } finally { setProgress(""); }
-  }
 
   async function run(work) {
     setBusy(true); setErr("");
     try { await work(); } catch (e) { setErr(e.message || "Something went wrong. Try again."); } finally { setBusy(false); }
   }
   const saved = (k, first) => { setNote(k ? `Saved ${count(k, "new line")}.` : "Those were already saved."); return load(first); };
-  const save = () => run(async () => {
-    const rows = days.flatMap(d => d.rows.filter(r => !r.already).map(r => ({ ...r, date: d.date })));
-    const r = await transitAPI.save(rows);
-    setDays(null);
-    await saved(r.saved);
-  });
-
-  if (days) {
-    return <TransitCheck days={days} fmt={fmt} busy={busy} err={err} onSave={save} onCancel={() => { setDays(null); setErr(""); }}
-      onDate={(i, v) => setDays(p => p.map((d, k) => (k === i ? { ...d, date: v } : d)))} />;
-  }
   return (
     <>
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ ...muted, fontSize: 13, marginBottom: 10 }}>
-          In the PRESTO app, open your card's Activity and take screenshots as you scroll. Let each one repeat two or three trips from the one before, so every date can be worked out.
+          PRESTO, TTC and GO charges come from the statements you upload in Expenses. Nothing to add by hand.
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="btn-primary" disabled={!!progress} onClick={() => pick.current?.click()}>{progress || "Add screenshots"}</button>
-          <button className="btn-secondary" disabled={!!progress} onClick={() => setAdding(a => !a)}>Add a trip</button>
-        </div>
-        <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={e => { read(e.target.files); e.target.value = ""; }} />
-        <div style={{ ...muted, marginTop: 8 }}>Read by the same AI as Aurora, using a little of your credits. The pictures aren't saved.</div>
+        <button className="btn-secondary" onClick={() => setAdding(a => !a)}>Add a trip</button>
         {note && <div role="status" style={{ fontSize: 13, color: "var(--pos-text)", marginTop: 8 }}>{note}</div>}
         {err && <div role="alert" style={{ fontSize: 13, color: "var(--neg-text)", marginTop: 8 }}>{err}</div>}
       </div>

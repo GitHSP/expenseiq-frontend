@@ -80,7 +80,11 @@ export function BalanceEditor({ account, fmt, onSaved }) {
               </div>
             )}
           </div>
-          <button className="btn-secondary" style={{ padding: "7px 12px", fontSize: 12 }} onClick={() => setOpen(true)}>
+          <button className="btn-secondary" style={{ padding: "7px 12px", fontSize: 12 }} onClick={() => {
+            setBalance(account.current_balance ?? "");          // may have changed since this opened
+            setOverdraft(parseFloat(account.overdraft_limit) ? account.overdraft_limit : "");
+            setOpen(true);
+          }}>
             {has ? "Update balance" : "Add balance"}
           </button>
         </div>

@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { useExpenses }         from "./hooks/useExpenses";
 import { useToast }            from "./hooks/useToast";
 import { useAuth }             from "./hooks/useAuth";
+import { useFreshOnReturn }    from "./hooks/useFreshOnReturn";
 import { useIncome }           from "./hooks/useIncome";
 import { useFinancialPlanner } from "./hooks/useFinancialPlanner";
 import { useCurrency }         from "./hooks/useCurrency";
@@ -159,6 +160,13 @@ useEffect(() => {
     rolloverToNextMonth, generateChecklist,
     reload: reloadPlanner,
   } = useFinancialPlanner(user?.id);
+
+  // Back on a tab that stayed open: pick up what changed on another device.
+  useFreshOnReturn(user?.id, () => {
+    reloadExpenses({ silent: true });
+    reloadIncome({ silent: true });
+    reloadPlanner({ silent: true }).then(() => setAccountsKey(k => k + 1));
+  });
 
   // ── Refresh data changed by the assistant ──
   // The assistant writes straight to the backend, so the hooks above don't

@@ -42,7 +42,51 @@ function CategoryPick({ categories, onPick, busy, label = "Set category", initia
   );
 }
 
-export default function ReviewTab({ fmt, onChanged }) {
+// The transactions behind a group. pick(row) = controls to answer for that one only.
+export function Rows({ rows = [], fmt, pick }) {
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return null;
+  return (
+    <div style={{ width: "100%" }}>
+      <button className="btn-ghost" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        style={{ padding: "6px 0", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>
+        {open ? "Hide" : "See"} {rows.length === 1 ? "the transaction" : `the ${rows.length} transactions`} <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
+      </button>
+      {open && (
+        <div style={{ background: "var(--subtle)", borderRadius: 10, padding: "2px 12px", maxHeight: 420, overflowY: "auto" }}>
+          {rows.map((r, i) => (
+            <div key={r.id} style={{ borderTop: i ? "1px solid var(--border2)" : "none", padding: "8px 0", fontSize: 13 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span>{day(r.date)}{r.account && <span style={{ color: "var(--muted)" }}> · {r.account}</span>}</span>
+                <b style={{ whiteSpace: "nowrap" }}>{fmt(r.amount)}</b>
+              </div>
+              <div style={{ fontSize: 12, color: "var(--muted)", overflowWrap: "anywhere" }}>{r.text}</div>
+              {pick && rows.length > 1 && <div style={{ marginTop: 6 }}>{pick(r)}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Spending and income are checked in the same place.
+export default function ReviewTab({ income, ...props }) {
+  const [side, setSide] = useState("spending");
+  return (
+    <>
+      <div role="group" aria-label="What to review" style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+        {[["spending", "Spending"], ["income", "Income"]].map(([id, label]) => (
+          <button key={id} className={side === id ? "btn-primary" : "btn-secondary"} aria-pressed={side === id}
+            style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => setSide(id)}>{label}</button>
+        ))}
+      </div>
+      {side === "income" ? income : <SpendingReview {...props} />}
+    </>
+  );
+}
+
+function SpendingReview({ fmt, onChanged }) {
   const [data, setData] = useState(null);
   const [categories, setCategories] = useState([]);
   const [busy, setBusy] = useState("");
@@ -191,6 +235,7 @@ export default function ReviewTab({ fmt, onChanged }) {
                 <button className="btn-ghost" style={btn} disabled={!!busy}
                   onClick={() => act(`re:${r.merchant}`, { action: "recheck_keep", merchant: r.merchant })}>Keep {r.current}</button>
               </span>
+              <Rows rows={r.rows} fmt={fmt} />
             </div>
           ))}
         </Section>
@@ -252,6 +297,13 @@ export default function ReviewTab({ fmt, onChanged }) {
                     )}
                     <button className="btn-ghost" style={btn} disabled={!!busy} onClick={() => act(id, { action: "leave", ids: g.ids })}>Leave it</button>
                   </span>
+                  <Rows rows={g.rows} fmt={fmt} pick={r => (
+                    <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                      <CategoryPick categories={categories} busy={!!busy} label={g.kind === "uncategorized" ? "Set this one" : "Count this one"}
+                        onPick={c => act(id, { action: g.kind === "uncategorized" ? "categorize" : "count", ids: [r.id], category: c, merchant: g.merchant, remember: false })} />
+                      <button className="btn-ghost" style={btn} disabled={!!busy} onClick={() => act(id, { action: "leave", ids: [r.id] })}>Leave this one</button>
+                    </span>
+                  )} />
                 </div>
               </div>
             );

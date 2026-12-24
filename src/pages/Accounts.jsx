@@ -1188,7 +1188,10 @@ export default function Accounts({ formatAmount, onImport, refreshKey, onEntries
           )}
 
           {tab === "review" && (
-            <ReviewTab fmt={fmt} onChanged={() => { onReviewed?.(); onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true }); }} />
+            <ReviewTab fmt={fmt} income={<IncomeReview fmt={fmt} onChanged={() => {
+              onDebtsChanged?.();
+              onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true });
+            }} />} onChanged={() => { onReviewed?.(); onEntriesDeleted && onEntriesDeleted({ deleted_expenses: 0, deleted_income: 0, silent: true }); }} />
           )}
 
           {tab === "transactions" && (

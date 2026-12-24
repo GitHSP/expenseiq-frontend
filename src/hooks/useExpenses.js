@@ -24,7 +24,7 @@ export function useExpenses(userId) {
     } catch (err) {
       setError(err.message);
       console.error("Failed to load expenses:", err);
-      setExpenses([]);
+      if (!silent) setExpenses([]);          // a quiet refresh that fails keeps what's there
     } finally {
       setLoaded(true);
       setLoadedFor(userRef.current);
